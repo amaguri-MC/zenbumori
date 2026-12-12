@@ -79,4 +79,33 @@ public class CoreTests {
 		check(bad.isEmpty(), "bad stage blocks: " + bad);
 		h.succeed();
 	}
+
+	/** 全アイテムの名前が日本語で出るか（lang に item./block. のキーがある、または名前の部品を持つ）。 */
+	@GameTest
+	public void itemNamesJapanese(GameTestHelper h) {
+		java.util.Map<String, String> lang = new java.util.HashMap<>();
+		try (InputStream in = Stage.class.getResourceAsStream("/assets/zenbumori/lang/ja_jp.json")) {
+			if (in != null) {
+				com.google.gson.JsonObject o = com.google.gson.JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+				for (var e : o.entrySet()) lang.put(e.getKey(), e.getValue().getAsString());
+			}
+		} catch (Exception ignored) {
+		}
+		StringBuilder missing = new StringBuilder();
+		for (var item : BuiltInRegistries.ITEM) {
+			var key = BuiltInRegistries.ITEM.getKey(item);
+			if (!key.getNamespace().equals(Zenbumori.MOD_ID)) continue;
+			String a = "item.zenbumori." + key.getPath(), b = "block.zenbumori." + key.getPath();
+			var stack = new net.minecraft.world.item.ItemStack(item);
+			boolean ok = lang.containsKey(a) || lang.containsKey(b) || stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+			var nm = stack.get(net.minecraft.core.component.DataComponents.ITEM_NAME);
+			if (nm != null) {
+				if (nm.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc) ok |= lang.containsKey(tc.getKey());
+				else ok = true; // 日本語の文字で直接つけた名前
+			}
+			if (!ok) missing.append(key.getPath()).append(' ');
+		}
+		check(missing.isEmpty(), "items without Japanese name: " + missing);
+		h.succeed();
+	}
 }
