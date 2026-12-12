@@ -732,6 +732,7 @@ public final class MysteryLogic implements ChapterLogic {
 			pickSuccess(s, actor);
 			return;
 		}
+		if (tag.equals("mystery.body")) return; // 倒れている人は指名の対象外
 		pickLife--;
 		actor.say(tag.startsWith("mystery.clone") ? "ちがうよ！" : "わたしは犯人ではありません！", 40);
 		ServerLevel lv = Stage.level(s);
