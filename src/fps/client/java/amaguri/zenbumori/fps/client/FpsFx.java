@@ -16,7 +16,7 @@ import net.minecraft.util.Mth;
 public final class FpsFx {
 	private FpsFx() {}
 
-	private static final double JIGEN_SEC = 3.1;
+	private static final double JIGEN_SEC = 9.6;
 	private static final double CURSE_SEC = 3.2;
 	private static final String JIGEN_TEXT = "ジゲン シンカ!!";
 
@@ -92,12 +92,35 @@ public final class FpsFx {
 		}
 	}
 
-	// ---------- ジゲンシンカ ----------
+	// ---------- ジゲンシンカ（約 9.6 秒） ----------
+	// 0〜4.0 秒：白い光 →「ジゲン シンカ!!」が奥から迫る →（3.4〜）ひびが走る
+	// 4.0〜5.6 秒：ガラスのように割れて破片が落ちる → アリーナが見える
+	// 5.0〜9.4 秒：黒帯（映画風）・カメラが下から見上げる・巨大なヒロインが降りてくる（サーバー）
+	// 9.5 秒：「ぶっとばせ！」（サーバーのテロップ）
 
 	private static double ease(double p) {
 		p = Mth.clamp(p, 0, 1);
 		return 1 - Math.pow(1 - p, 3);
 	}
+
+	/** 見上げる角度（演出中だけ）。なければ NaN。 */
+	static float lookPitch(float current) {
+		if (jigenStart <= 0) return Float.NaN;
+		double t = (System.currentTimeMillis() - jigenStart) / 1000.0;
+		if (t < 5.0 || t > 9.6) {
+			lookStartPitch = Float.NaN;
+			return Float.NaN;
+		}
+		if (Float.isNaN(lookStartPitch)) lookStartPitch = current;
+		double up = -30;
+		double k;
+		if (t < 6.4) k = ease((t - 5.0) / 1.4);
+		else if (t < 8.7) k = 1;
+		else k = 1 - ease((t - 8.7) / 0.8);
+		return (float) (lookStartPitch + (up - lookStartPitch) * k);
+	}
+
+	private static float lookStartPitch = Float.NaN;
 
 	private static void renderJigen(GuiGraphicsExtractor g, double t) {
 		Minecraft mc = Minecraft.getInstance();
@@ -108,29 +131,34 @@ public final class FpsFx {
 			Sfx.play(SoundEvents.BEACON_ACTIVATE, 1.5f);
 			jigenSound = 1;
 		}
-		if (jigenSound == 1 && t > 0.35) {
+		if (jigenSound == 1 && t > 0.5) {
 			Sfx.play(SoundEvents.ENDER_DRAGON_GROWL, 1.7f);
 			jigenSound = 2;
 		}
-		if (jigenSound == 2 && t > 1.55) {
-			Sfx.play(SoundEvents.GENERIC_EXPLODE, 1.3f);
+		if (jigenSound == 2 && t > 3.4) {
+			Sfx.play(SoundEvents.GLASS_HIT, 0.6f);
 			jigenSound = 3;
 		}
-
-		// 画面いっぱいの白い光（0.3 秒で満ちて、1.7 秒から晴れる）
-		double wa = t < 0.30 ? t / 0.30 : t < 1.7 ? 1.0 : t < 2.9 ? 1 - (t - 1.7) / 1.2 : 0;
-		g.fill(0, 0, w, h, argb(wa, 0xFFFFFF));
+		if (jigenSound == 3 && t > 4.0) {
+			Sfx.play(SoundEvents.GLASS_BREAK, 0.8f);
+			Sfx.play(SoundEvents.GENERIC_EXPLODE, 1.4f);
+			jigenSound = 4;
+		}
 
 		int cx = w / 2;
 		int cy = h / 2;
 
+		// 画面いっぱいの白い光（0.4 秒で満ちて、4.0 秒でガラスが割れるまで）
+		double wa = t < 0.4 ? t / 0.4 : t < 4.0 ? 1.0 : 0;
+		if (wa > 0) g.fill(0, 0, w, h, argb(wa, 0xFFFFFF));
+
 		// 奥から吹き出す集中線
-		if (t > 0.15 && t < 1.7) {
-			double a = Math.min(1, (t - 0.15) / 0.3) * (t > 1.4 ? (1.7 - t) / 0.3 : 1);
+		if (t > 0.3 && t < 4.0) {
+			double a = Math.min(1, (t - 0.3) / 0.5) * (t > 3.6 ? (4.0 - t) / 0.4 : 1);
 			double base = Math.hypot(w, h) / 2;
 			for (int i = 0; i < 26; i++) {
 				double ang = i * Math.PI * 2 / 26 + t * 0.12;
-				double fr = (i * 0.37 + t * 1.6) % 1.0;
+				double fr = (i * 0.37 + t * 1.2) % 1.0;
 				double r0 = base * (0.18 + 0.30 * fr);
 				double r1 = base * (0.62 + 0.38 * ((i * 0.61) % 1.0));
 				int col = i % 3 == 0 ? 0x7FD8FF : i % 3 == 1 ? 0xFFA0D0 : 0xFFE680;
@@ -143,57 +171,107 @@ public final class FpsFx {
 			}
 		}
 
-		// 極太文字が奥から手前へ
+		// 極太文字が奥から手前へ（2.8 秒かけて迫る）
 		MutableComponent comp = Component.literal(JIGEN_TEXT).withStyle(ChatFormatting.BOLD);
 		int tw = Math.max(1, font.width(comp));
 		float sFinal = Math.min(w * 0.9f / tw, h * 0.42f / 9f);
-		double textAlpha = t < 1.55 ? 1.0 : Math.max(0, 1 - (t - 1.55) / 0.35);
-		if (t > 0.35 && textAlpha > 0) {
-			// 残像（少し前の小さい自分を重ねる）
-			for (int k = 6; k >= 1; k--) {
-				double tt = t - k * 0.035;
-				if (tt < 0.35) continue;
-				double p = (tt - 0.35) / 1.15;
+		double textAlpha = t < 4.0 ? 1.0 : 0;
+		if (t > 0.5 && textAlpha > 0) {
+			for (int k = 7; k >= 1; k--) {
+				double tt = t - k * 0.06;
+				if (tt < 0.5) continue;
+				double p = (tt - 0.5) / 2.8;
 				if (p >= 1) continue;
-				float s = sFinal * (float) (0.08 + 0.92 * ease(p));
-				double a = 0.5 * (1 - k / 7.0) * Math.min(1, p * 3) * textAlpha;
+				float s = sFinal * (float) (0.06 + 0.94 * ease(p));
+				double a = 0.5 * (1 - k / 8.0) * Math.min(1, p * 3);
 				drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0x7A5CFF), 0, 0);
 			}
-			double p = (t - 0.35) / 1.15;
-			float s = sFinal * (float) (0.08 + 0.92 * ease(p));
-			double a = Math.min(1, p * 4) * textAlpha;
+			double p = (t - 0.5) / 2.8;
+			float s = sFinal * (float) (0.06 + 0.94 * ease(p));
+			double a = Math.min(1, p * 4);
 			float shakeX = 0;
 			float shakeY = 0;
-			if (t > 1.45 && t < 1.55) {
-				shakeX = (float) Math.sin(t * 190) * 3f;
-				shakeY = (float) Math.cos(t * 170) * 3f;
+			if (t > 3.3) {
+				double amp = t < 3.4 ? 3.0 : 1.2 + (t - 3.4) * 3.0;
+				shakeX = (float) (Math.sin(t * 190) * amp);
+				shakeY = (float) (Math.cos(t * 170) * amp);
 			}
-			// ふち（濃い紫）→ 本体（ホットピンク）→ ハイライト（黄色）
 			for (int i = 0; i < 8; i++) {
 				double ang = i * Math.PI / 4;
-				drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0x2A0A4A), (float) Math.cos(ang) * 1.7f * s + shakeX, (float) Math.sin(ang) * 1.7f * s + shakeY);
+				drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0x2A0A4A), (float) Math.cos(ang) * 0.9f * s + shakeX, (float) Math.sin(ang) * 0.9f * s + shakeY);
 			}
-			drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0xFFE04A), 0.9f * s + shakeX, 0.9f * s + shakeY);
+			drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0xFFE04A), 0.45f * s + shakeX, 0.45f * s + shakeY);
 			drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0xFF2E88), shakeX, shakeY);
 		}
 
-		// ドット状の破片が四方へ
-		if (t > 1.55) {
-			float halfW = tw * sFinal / 2f;
-			float halfH = 9 * sFinal / 2f;
+		// ひび（3.4〜4.0 秒で中心から走る）
+		if (t > 3.4 && t < 4.0 || t >= 4.0 && t < 4.15) {
+			double prog = Math.min(1, (t - 3.4) / 0.55);
+			for (int i = 0; i < 16; i++) {
+				double ang = i * Math.PI * 2 / 16 + (i % 3) * 0.17;
+				double x = cx;
+				double y = cy;
+				double len = Math.hypot(w, h) * 0.55 * prog;
+				for (double d = 0; d < len; d += 5) {
+					ang += (((i * 7 + (int) (d / 5) * 13) % 9) - 4) * 0.025;
+					x += Math.cos(ang) * 5;
+					y += Math.sin(ang) * 5;
+					int sz = d < len * 0.5 ? 3 : 2;
+					g.fill((int) x, (int) y, (int) x + sz, (int) y + sz, 0xFF2A0A4A);
+					g.fill((int) x - 1, (int) y - 1, (int) x + 1, (int) y + 1, 0xFF7FD8FF);
+				}
+			}
+		}
+
+		// ガラスが割れて落ちる（4.0〜5.7 秒）
+		if (t >= 4.0 && t < 5.7) {
+			int cols = 14;
+			int rows = 8;
+			for (int r = 0; r < rows; r++) {
+				for (int c = 0; c < cols; c++) {
+					int x0 = c * w / cols;
+					int x1 = (c + 1) * w / cols;
+					int y0 = r * h / rows;
+					int y1 = (r + 1) * h / rows;
+					double dist = Math.hypot((x0 + x1) / 2.0 - cx, (y0 + y1) / 2.0 - cy) / Math.hypot(w, h);
+					double tt = t - 4.0 - dist * 0.35 - ((c * 7 + r * 13) % 5) * 0.03;
+					if (tt < 0) {
+						g.fill(x0, y0, x1, y1, 0xF0E8F4FF);
+						g.fill(x0, y0, x1, y0 + 1, 0xFF7FB8E0);
+						g.fill(x0, y0, x0 + 1, y1, 0xFF7FB8E0);
+						continue;
+					}
+					double alpha = 1 - tt / 1.2;
+					if (alpha <= 0) continue;
+					int dy = (int) (140 * tt * tt);
+					int dx = (int) (((c * 5 + r * 3) % 7 - 3) * 18 * tt);
+					g.fill(x0 + dx, y0 + dy, x1 + dx, y1 + dy, argb(alpha * 0.85, 0xE8F4FF));
+					g.fill(x0 + dx, y0 + dy, x1 + dx, y0 + dy + 1, argb(alpha, 0x7FB8E0));
+					g.fill(x0 + dx, y0 + dy, x0 + dx + 1, y1 + dy, argb(alpha, 0x7FB8E0));
+				}
+			}
+			// ドット状の破片も四方へ
 			for (int i = 0; i < SHARDS; i++) {
-				double tt = t - 1.55 - SH_DELAY[i];
+				double tt = t - 4.0 - SH_DELAY[i];
 				if (tt < 0) continue;
-				double alpha = 1 - tt / 1.35;
+				double alpha = 1 - tt / 1.4;
 				if (alpha <= 0) continue;
 				double dist = SH_SPD[i] * w * (1 - Math.exp(-2.6 * tt)) / 2.6;
-				double x = cx + SH_OX[i] * halfW + Math.cos(SH_ANG[i]) * dist;
-				double y = cy + SH_OY[i] * halfH + Math.sin(SH_ANG[i]) * dist + 90 * tt * tt;
+				double x = cx + SH_OX[i] * w * 0.3 + Math.cos(SH_ANG[i]) * dist;
+				double y = cy + SH_OY[i] * h * 0.2 + Math.sin(SH_ANG[i]) * dist + 90 * tt * tt;
 				int sz = SH_SIZE[i];
 				int gx = (int) (Math.floor(x / sz) * sz);
 				int gy = (int) (Math.floor(y / sz) * sz);
 				g.fill(gx, gy, gx + sz, gy + sz, argb(alpha, SH_COL[i]));
 			}
+		}
+
+		// 映画のような黒帯（5.0 秒から入って、9.3 秒から引く）
+		if (t > 5.0 && t < 9.6) {
+			double k = t < 5.8 ? ease((t - 5.0) / 0.8) : t > 9.3 ? 1 - ease((t - 9.3) / 0.3) : 1;
+			int bar = (int) (h * 0.11 * k);
+			g.fill(0, 0, w, bar, 0xFF000000);
+			g.fill(0, h - bar, w, h, 0xFF000000);
 		}
 	}
 

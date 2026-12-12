@@ -8,7 +8,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 
-/** ラブブラスター。右クリック（押しっぱなしで連射）で撃つ。判定は全部サーバー（FpsGame.shoot）。 */
+/** ラブシューター。右クリック（押しっぱなしで連射）で撃つ。判定は全部サーバー（FpsGame.shoot）。 */
 public class LoveBlasterItem extends Item {
 	public LoveBlasterItem(Item.Properties properties) {
 		super(properties);

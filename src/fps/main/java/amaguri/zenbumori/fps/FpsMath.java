@@ -1,21 +1,33 @@
 package amaguri.zenbumori.fps;
 
 /**
- * FPS 章の純粋な計算（MC に依存しない）。数値の根拠はここに集める。
+ * FPS 章（インクを塗る TPS シューター）の純粋な計算（MC に依存しない）。数値の根拠はここに集める。
  *
- * 一人で倒すのにかかる時間：
- *   連射 4 tick・12 発・リロード 30 tick → 12 発を撃つのに 11×4=44 tick、リロードが 30 tick で 1 周 74 tick → 3.24 発/秒
- *   ボス HP 300・1 発 1 ダメージ（頭は 2）・命中率 0.6・撃てている時間の割合 0.75・頭に当たる割合 0.1
- *   → 3.24×0.6×0.75×1.1 ≒ 1.6 ダメージ/秒 → 300÷1.6 ≒ 187 秒（約 3 分）。外れが多い人でも 5 分以内。
+ * 一人で倒すのにかかる時間（4〜6 分）：
+ *   連射 4 tick（5 発/秒）・1 発 2 インク・タンク 100 → 続けて撃てるのは 10 秒、空になったら 1/tick で回復（5 秒）→ 撃てている割合 約 0.67
+ *   （せんこうモードで潜ると 3/tick で回復するので 0.75〜0.85）
+ *   ボス HP 800・1 発 1 ダメージ×（0.6 + 1.2×ピンクの割合）・命中 0.55・撃てている割合 0.75・ピンク 4 割 → 約 2.2 ダメージ/秒
+ *   ラブボム（HP の 5%）が約 50 秒に 1 回 → 合計 約 2.8 ダメージ/秒 → 800÷2.8 ≒ 283 秒（約 4.7 分）
  */
 public final class FpsMath {
 	private FpsMath() {}
 
 	public static final int PLAYER_MAX_HP = 100;
-	public static final int MAG = 12;
 	public static final int FIRE_INTERVAL = 4;
-	public static final int RELOAD_TICKS = 30;
-	public static final int BASE_BOSS_HP = 300;
+	/** 肩越しカメラの横ずらし（ブロック）。カメラ（クライアント）と弾の出る位置（サーバー）で同じ値を使う。 */
+	public static final double SHOULDER = 0.7;
+	public static final int BASE_BOSS_HP = 800;
+	/** インクタンク。 */
+	public static final double TANK_MAX = 100.0;
+	public static final double INK_COST = 2.0;
+	public static final double INK_REGEN = 1.0;
+	public static final double INK_REGEN_SQUID = 3.0;
+	/** スペシャル（ラブボム）のゲージ：塗った 1 マスごとに増える。 */
+	public static final double SPECIAL_MAX = 100.0;
+	public static final double SPECIAL_PER_CELL = 0.12;
+	/** ラブボムのダメージ（ボス最大 HP に対する割合）と塗る半径。 */
+	public static final double BOMB_BOSS_RATE = 0.05;
+	public static final double BOMB_RADIUS = 8.0;
 	/** ダウンから復活までの tick（5 秒）。 */
 	public static final int DOWN_TICKS = 100;
 	/** 復活直後の無敵 tick。 */
@@ -23,10 +35,11 @@ public final class FpsMath {
 	/** 被弾の後の無敵（連続ヒット防止）tick。 */
 	public static final int HIT_GRACE = 10;
 
-	public static final int HEART_DAMAGE = 8;
+	public static final int INK_DAMAGE = 8;
 	public static final int DASH_DAMAGE = 18;
 	public static final int CLONE_DAMAGE = 10;
-	public static final int CLONE_HP = 4;
+	public static final int SHOCK_DAMAGE = 15;
+	public static final int CLONE_HP = 3;
 	public static final int CLONES_PER_ATTACK = 3;
 
 	/** ボスの当たり判定（スケール 4 の体）：半幅・高さ。 */
@@ -50,25 +63,51 @@ public final class FpsMath {
 	/** 攻撃の間隔（tick）。 */
 	public static int attackInterval(int phase) {
 		return switch (clampPhase(phase)) {
-			case 1 -> 90;
-			case 2 -> 66;
-			default -> 48;
+			case 1 -> 100;
+			case 2 -> 80;
+			default -> 60;
 		};
 	}
 
-	/** ハート弾の本数（扇状）。 */
+	/** インク弾の本数（扇状）。 */
 	public static int heartCount(int phase) {
 		return clampPhase(phase);
-	}
-
-	/** ハート弾の速さ（ブロック/tick。ゆっくり）。 */
-	public static double heartSpeed(int phase) {
-		return 0.42 + 0.06 * (clampPhase(phase) - 1);
 	}
 
 	/** ボスの移動の速さ（ブロック/tick）。 */
 	public static double bossSpeed(int phase) {
 		return 0.20 + 0.08 * (clampPhase(phase) - 1);
+	}
+
+	/** 段階ごとの攻撃の順番（0=インク弾 1=突進 2=インクの雨 3=分身 4=しょうげきは）。 */
+	public static int[] attackPattern(int phase) {
+		return switch (clampPhase(phase)) {
+			case 1 -> new int[] {0, 0, 1};
+			case 2 -> new int[] {0, 2, 3, 1};
+			default -> new int[] {0, 4, 2, 3, 1};
+		};
+	}
+
+	/** ピンクの割合に応じたボスへのダメージ倍率（0.6〜1.8）。 */
+	public static double damageMul(double pinkRatio) {
+		return 0.6 + 1.2 * Math.max(0, Math.min(1, pinkRatio));
+	}
+
+	/** 床を塗った割合（0〜1）。 */
+	public static double ratio(int count, int total) {
+		return total <= 0 ? 0 : Math.max(0, Math.min(1.0, count / (double) total));
+	}
+
+	/** タンクが空になるまで撃ち続けられる秒数。 */
+	public static double fireSeconds() {
+		return TANK_MAX / INK_COST / (20.0 / FIRE_INTERVAL);
+	}
+
+	/** 撃てている時間の割合（回復の速さ regenPerTick でタンクを満たす間は撃てないとする）。 */
+	public static double inkUptime(double regenPerTick) {
+		double fire = fireSeconds();
+		double refill = TANK_MAX / regenPerTick / 20.0;
+		return fire / (fire + refill);
 	}
 
 	public static int clampPhase(int p) {
@@ -112,30 +151,31 @@ public final class FpsMath {
 		return head ? 2 : 1;
 	}
 
-	/** 1 周（12 発 + リロード）の tick。 */
-	public static int cycleTicks() {
-		return (MAG - 1) * FIRE_INTERVAL + RELOAD_TICKS;
-	}
-
 	public static double shotsPerSecond() {
-		return MAG * 20.0 / cycleTicks();
+		return 20.0 / FIRE_INTERVAL;
 	}
 
-	/** 一人でボスを倒すのにかかる秒数の見積り。 */
-	public static double expectedKillSeconds(int bossHp, double accuracy, double uptime, double headRate) {
-		double dps = shotsPerSecond() * accuracy * uptime * (1 + headRate);
+	/** 一人でボスを倒すのにかかる秒数の見積り。bombEverySec 秒に 1 回ラブボム（0 なら使わない）。 */
+	public static double expectedKillSeconds(int bossHp, double accuracy, double uptime, double pinkRatio, double bombEverySec) {
+		double dps = shotsPerSecond() * accuracy * uptime * damageMul(pinkRatio);
+		if (bombEverySec > 0) dps += bossHp * BOMB_BOSS_RATE / bombEverySec;
 		return bossHp / dps;
 	}
 
-	/** 1 回の攻撃で受けるダメージの期待値（フェーズ別・一人あたり）。 */
+	/** 1 回の攻撃で受けるダメージの期待値（フェーズ別・一人あたり。攻撃の順番の平均）。 */
 	public static double expectedDamagePerAttack(int phase) {
 		int p = clampPhase(phase);
-		double[] heartHit = {0.30, 0.20, 0.17};
-		double heart = HEART_DAMAGE * heartCount(p) * heartHit[p - 1];
+		double[] blobHit = {0.30, 0.25, 0.22};
+		double blob = INK_DAMAGE * heartCount(p) * blobHit[p - 1];
 		double dash = DASH_DAMAGE * 0.15;
-		double clones = CLONE_DAMAGE * CLONES_PER_ATTACK * 0.20 * 0.5; // 撃ち落とされる分を半分と見る
-		// 攻撃の順番は ハート → 突進 → ハート → 分身
-		return (heart + dash + heart + clones) / 4.0;
+		double rain = 6 * 3 * 0.15;
+		double clones = CLONE_DAMAGE * 3 * 0.20 * 0.5;
+		double shock = SHOCK_DAMAGE * 0.25;
+		double[] byKind = {blob, dash, rain, clones, shock};
+		int[] pat = attackPattern(p);
+		double sum = 0;
+		for (int k : pat) sum += byKind[k];
+		return sum / pat.length;
 	}
 
 	/** 一人あたりが 1 秒に受けるダメージの期待値。 */

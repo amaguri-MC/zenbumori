@@ -42,44 +42,49 @@ public class FpsTests {
 
 	@GameTest
 	public void bossHpScalesWithPlayers(GameTestHelper h) {
-		check(FpsMath.bossMaxHp(1) == 300, "n=1");
-		check(FpsMath.bossMaxHp(2) == 450, "n=2");
-		check(FpsMath.bossMaxHp(3) == 600, "n=3");
-		check(FpsMath.bossMaxHp(4) == 750, "n=4");
-		check(FpsMath.bossMaxHp(0) == 300, "n=0 is treated as 1");
+		check(FpsMath.bossMaxHp(1) == 800, "n=1");
+		check(FpsMath.bossMaxHp(2) == 1200, "n=2");
+		check(FpsMath.bossMaxHp(3) == 1600, "n=3");
+		check(FpsMath.bossMaxHp(0) == 800, "n=0 is treated as 1");
 		h.succeed();
 	}
 
 	@GameTest
 	public void phaseBoundaries(GameTestHelper h) {
-		check(FpsMath.phase(300, 300) == 1, "full");
-		check(FpsMath.phase(201, 300) == 1, "201");
-		check(FpsMath.phase(200, 300) == 2, "200 is phase 2");
-		check(FpsMath.phase(101, 300) == 2, "101");
-		check(FpsMath.phase(100, 300) == 3, "100 is phase 3");
-		check(FpsMath.phase(1, 300) == 3, "1");
-		check(FpsMath.phase(450, 450) == 1 && FpsMath.phase(300, 450) == 2 && FpsMath.phase(150, 450) == 3, "n=2");
-		// フェーズが上がるほど攻撃が速い
+		check(FpsMath.phase(800, 800) == 1, "full");
+		check(FpsMath.phase(534, 800) == 1, "534");
+		check(FpsMath.phase(533, 800) == 2, "533 is phase 2");
+		check(FpsMath.phase(267, 800) == 2, "267");
+		check(FpsMath.phase(266, 800) == 3, "266 is phase 3");
+		check(FpsMath.phase(1, 800) == 3, "1");
+		check(FpsMath.phase(1200, 1200) == 1 && FpsMath.phase(800, 1200) == 2 && FpsMath.phase(400, 1200) == 3, "n=2");
 		check(FpsMath.attackInterval(1) > FpsMath.attackInterval(2) && FpsMath.attackInterval(2) > FpsMath.attackInterval(3), "faster");
-		check(FpsMath.heartCount(1) < FpsMath.heartCount(3), "more hearts");
+		check(FpsMath.attackPattern(1).length < FpsMath.attackPattern(3).length, "more variety");
 		h.succeed();
 	}
 
 	@GameTest
-	public void soloKillTimeIsThreeToFiveMinutes(GameTestHelper h) {
-		// 連射 4 tick・12 発・リロード 30 tick → 74 tick で 12 発
-		check(FpsMath.cycleTicks() == 74, "cycle " + FpsMath.cycleTicks());
-		double sps = FpsMath.shotsPerSecond();
-		check(sps > 3.2 && sps < 3.3, "shots per second " + sps);
-		// 普通の人：命中 6 割・撃てている時間 75%・頭 1 割 → 約 3 分
-		double normal = FpsMath.expectedKillSeconds(FpsMath.bossMaxHp(1), 0.60, 0.75, 0.10);
-		check(normal >= 170 && normal <= 210, "normal " + normal);
-		// 下手な人：命中 5 割・撃てている時間 70%・頭なし → 5 分以内
-		double poor = FpsMath.expectedKillSeconds(FpsMath.bossMaxHp(1), 0.50, 0.70, 0.0);
-		check(poor <= 300, "poor " + poor);
-		// 上手い人でも 1 分半は超える
-		double great = FpsMath.expectedKillSeconds(FpsMath.bossMaxHp(1), 0.80, 0.85, 0.20);
-		check(great >= 90, "great " + great);
+	public void inkAndDamageNumbers(GameTestHelper h) {
+		check(Math.abs(FpsMath.fireSeconds() - 10.0) < 1e-9, "10 s of fire per tank");
+		check(Math.abs(FpsMath.inkUptime(FpsMath.INK_REGEN) - 10.0 / 15.0) < 1e-9, "uptime without squid");
+		check(FpsMath.inkUptime(FpsMath.INK_REGEN_SQUID) > 0.8, "squid refills fast");
+		check(Math.abs(FpsMath.damageMul(0) - 0.6) < 1e-9 && Math.abs(FpsMath.damageMul(1) - 1.8) < 1e-9, "damage mul");
+		check(Math.abs(FpsMath.ratio(50, 200) - 0.25) < 1e-9 && FpsMath.ratio(1, 0) == 0, "ratio");
+		h.succeed();
+	}
+
+	@GameTest
+	public void soloKillTimeIsFourToSixMinutes(GameTestHelper h) {
+		int hp = FpsMath.bossMaxHp(1);
+		// 普通の人：命中 5.5 割・撃てている割合 0.75・ピンク 4 割・ラブボム 50 秒に 1 回 → 約 4.7 分
+		double normal = FpsMath.expectedKillSeconds(hp, 0.55, 0.75, 0.4, 50);
+		check(normal >= 240 && normal <= 330, "normal " + normal);
+		// 上手い人：命中 8 割・0.85・ピンク 6 割・40 秒に 1 回 → 3 分は切る（でも 2 分は超える）
+		double great = FpsMath.expectedKillSeconds(hp, 0.80, 0.85, 0.6, 40);
+		check(great >= 100 && great <= 200, "great " + great);
+		// 下手な人：命中 4 割・0.67・ピンク 2 割・80 秒に 1 回 → 10 分以内
+		double poor = FpsMath.expectedKillSeconds(hp, 0.40, 0.67, 0.2, 80);
+		check(poor <= 600, "poor " + poor);
 		h.succeed();
 	}
 
@@ -89,13 +94,13 @@ public class FpsTests {
 		for (int ph = 1; ph <= 3; ph++) {
 			double dps = FpsMath.expectedDamagePerSecond(ph);
 			check(dps > prev, "phase " + ph + " is harder than the last");
-			check(dps < 2.0, "phase " + ph + " dps " + dps);
+			check(dps < 2.5, "phase " + ph + " dps " + dps);
 			prev = dps;
 		}
-		// 3 分戦って受けるダメージの合計（再生なし）は HP の 1〜2 周分に収まる（倒れても 5 秒で復活）
+		// 4〜5 分戦って受けるダメージの合計（再生なし）：HP の数周分に収まる（倒れても 5 秒で復活・自然回復あり）
 		double total = 0;
-		for (int ph = 1; ph <= 3; ph++) total += FpsMath.expectedDamagePerSecond(ph) * 60;
-		check(total > 60 && total < 250, "total damage in 3 minutes " + total);
+		for (int ph = 1; ph <= 3; ph++) total += FpsMath.expectedDamagePerSecond(ph) * 90;
+		check(total > 60 && total < 400, "total damage " + total);
 		h.succeed();
 	}
 
