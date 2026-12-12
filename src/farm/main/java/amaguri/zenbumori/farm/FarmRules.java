@@ -8,8 +8,8 @@ public final class FarmRules {
 	/** 1 個あたりの出荷単価（G）。 */
 	public static final int[] PRICE = {20, 35, 35, 80};
 
-	/** 基本の目標額（G）。 */
-	public static final int BASE_GOAL = 1000;
+	/** 基本の目標額（G）。約 6〜8 分で届く想定（見積もりは返答参照）。 */
+	public static final int BASE_GOAL = 10000;
 	/** 黄金スイカのボーナス（G）。 */
 	public static final int GOLD_BONUS = 300;
 
