@@ -1,0 +1,16 @@
+# 探偵シャロンに話しかけた時：法廷を開くか
+@bg bg_final_room
+@show center detective_normal
+シャロン: 証拠は 5 つ、すべてそろいました。
+シャロン: 毒キノコ、小さな足あと、足りない分身、アリバイの帳簿。真実は、もう手の届くところにあります。
+シャロン: さあ、{PLAYER} さん。法廷を開きますか？
+@choice 法廷を開く|もう少し調べる
+@if choice=0
+@show center detective_point
+シャロン: ええ、行きましょう！ 真犯人に、証拠をつきつけるのです！
+@endif
+@if choice=1
+シャロン: わかりました。納得いくまで調べてください。
+@endif
+@hide all
+@end
