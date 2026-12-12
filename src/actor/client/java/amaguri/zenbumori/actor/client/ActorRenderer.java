@@ -16,6 +16,7 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -30,6 +31,8 @@ public class ActorRenderer extends MobRenderer<ActorEntity, ActorRenderState, Hu
 
 	public ActorRenderer(EntityRendererProvider.Context ctx) {
 		super(ctx, new ActorModel(ctx.bakeLayer(ActorClientInit.ACTOR_LAYER)), 0.5F);
+		// 手に持ったアイテム（犯人の分身の針など）。extractHumanoidRenderState が手のアイテムを状態へ写す
+		addLayer(new ItemInHandLayer<>(this));
 	}
 
 	@Override
@@ -46,8 +49,9 @@ public class ActorRenderer extends MobRenderer<ActorEntity, ActorRenderState, Hu
 	public void extractRenderState(ActorEntity entity, ActorRenderState state, float partialTick) {
 		super.extractRenderState(entity, state, partialTick);
 		HumanoidMobRenderer.extractHumanoidRenderState(entity, state, partialTick, this.itemModelResolver);
+		// 持っているものがあれば腕を少し前へ上げて、手の中に見えるようにする（小さい分身でも見える）
+		state.rightArmPose = entity.getMainHandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
 		state.leftArmPose = HumanoidModel.ArmPose.EMPTY;
-		state.rightArmPose = HumanoidModel.ArmPose.EMPTY;
 		state.isPassenger = false;
 		state.actorPose = entity.actorPose();
 		state.speech = entity.speech();

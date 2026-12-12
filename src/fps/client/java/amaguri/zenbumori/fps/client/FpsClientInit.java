@@ -48,6 +48,7 @@ public final class FpsClientInit {
 		ClientEffects.register("fps.hud", FpsHud::onHud);
 		ClientEffects.register("fps.shot", a -> FpsHud.onShot());
 		ClientEffects.register("fps.bomb", a -> FpsHud.onBomb());
+		ClientEffects.register("fps.charged", a -> FpsHud.onCharged());
 		KeyMapping.Category category = KeyMapping.Category.register(Zenbumori.id("fps"));
 		specialKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.zenbumori.fps_special", InputConstants.KEY_R, category));
 		ClientEffects.register("fps.hit", FpsHud::onHit);

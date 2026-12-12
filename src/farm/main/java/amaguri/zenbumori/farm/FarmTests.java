@@ -19,19 +19,22 @@ public class FarmTests {
 		check(FarmRules.shipValue(new int[] {0, 0, 0, 1}) == 80, "melon 80");
 		check(FarmRules.shipValue(new int[] {5, 2, 2, 1}) == 100 + 70 + 70 + 80, "mixed");
 		check(FarmRules.shipValue(new int[] {-3, 0, 0, 0}) == 0, "negative ignored");
+		check(FarmRules.shipValue(new int[] {0, 0, 0, 0, 1, 1, 1, 2}) == 100 + 150 + 200 + 100, "milk and eggs");
+		check(FarmRules.milkSize(0) == 0 && FarmRules.milkSize(30) == 1 && FarmRules.milkSize(70) == 2, "milk size");
+		check(FarmRules.dayOf(0) == 1 && FarmRules.dayOf(2399) == 1 && FarmRules.dayOf(2400) == 2, "day");
 		check(FarmRules.plusText(80).equals("+80G"), "plus text");
 		h.succeed();
 	}
 
 	@GameTest
 	public void goalScalesWithPlayers(GameTestHelper h) {
-		check(FarmRules.goal(0) == 1000, "0 players = 1 player");
-		check(FarmRules.goal(1) == 1000, "1 player");
-		check(FarmRules.goal(2) == 1500, "2 players");
-		check(FarmRules.goal(3) == 2000, "3 players");
-		check(FarmRules.goal(4) == 2500, "4 players");
-		check(FarmRules.reached(1000, 1) && !FarmRules.reached(999, 1), "reached 1p");
-		check(!FarmRules.reached(1000, 2) && FarmRules.reached(1500, 2), "reached 2p");
+		check(FarmRules.goal(0) == 10000, "0 players = 1 player");
+		check(FarmRules.goal(1) == 10000, "1 player");
+		check(FarmRules.goal(2) == 15000, "2 players");
+		check(FarmRules.goal(3) == 20000, "3 players");
+		check(FarmRules.goal(4) == 25000, "4 players");
+		check(FarmRules.reached(10000, 1) && !FarmRules.reached(9999, 1), "reached 1p");
+		check(!FarmRules.reached(10000, 2) && FarmRules.reached(15000, 2), "reached 2p");
 		h.succeed();
 	}
 

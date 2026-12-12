@@ -24,6 +24,12 @@ public final class FarmItems {
 	public static final Item[] SEEDS = new Item[4];
 	public static final Item[] CROPS = new Item[4];
 	public static final Item EGG = reg("farm_egg", "ふしぎな卵", 1, Rarity.EPIC);
+	public static final Item BRUSH = reg("farm_brush", "ブラシ", 1, Rarity.COMMON);
+	public static final Item MILKER = reg("farm_milker", "乳しぼり器", 1, Rarity.COMMON);
+	public static final Item[] MILK = {
+		reg("farm_milk_s", "ミルク（S）", 16, Rarity.COMMON),
+		reg("farm_milk_m", "ミルク（M）", 16, Rarity.UNCOMMON),
+		reg("farm_milk_l", "ミルク（L）", 16, Rarity.RARE)};
 
 	static {
 		String[] names = FarmRules.KIND_NAMES;
@@ -38,7 +44,8 @@ public final class FarmItems {
 	private static Item reg(String name, String ja, int stack, Rarity rarity) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Zenbumori.id(name));
 		Item item = new Item(new Item.Properties().setId(key).stacksTo(stack).rarity(rarity)
-			.component(DataComponents.ITEM_NAME, Component.literal(ja)));
+			.component(DataComponents.ITEM_NAME, Component.literal(ja))
+			.component(DataComponents.CUSTOM_NAME, Component.literal(ja).withStyle(st -> st.withItalic(false))));
 		ALL.add(item);
 		return Registry.register(BuiltInRegistries.ITEM, key, item);
 	}
@@ -69,6 +76,8 @@ public final class FarmItems {
 		inv.setItem(0, new ItemStack(HOE));
 		inv.setItem(1, new ItemStack(WATERING_CAN));
 		for (int i = 0; i < 4; i++) inv.setItem(2 + i, new ItemStack(SEEDS[i], 64));
+		inv.setItem(6, new ItemStack(BRUSH));
+		inv.setItem(7, new ItemStack(MILKER));
 	}
 
 	public static boolean hasKit(Player p) {
@@ -81,7 +90,7 @@ public final class FarmItems {
 		Inventory inv = p.getInventory();
 		int n = 0;
 		for (int i = 0; i < inv.getContainerSize(); i++) {
-			if (isFarmItem(inv.getItem(i))) {
+			if (isFarmItem(inv.getItem(i)) || inv.getItem(i).getItem() == net.minecraft.world.item.Items.EGG) {
 				inv.setItem(i, ItemStack.EMPTY);
 				n++;
 			}
@@ -96,21 +105,31 @@ public final class FarmItems {
 		return false;
 	}
 
-	/** 持っている作物を種類別に数える。 */
+	/** 出荷品の番号（0〜3 作物 / 4〜6 ミルク / 7 たまご。出荷品でなければ -1）。 */
+	public static int productKind(ItemStack s) {
+		if (s.isEmpty()) return -1;
+		int c = cropKind(s);
+		if (c >= 0) return c;
+		for (int i = 0; i < 3; i++) if (s.getItem() == MILK[i]) return 4 + i;
+		if (s.getItem() == net.minecraft.world.item.Items.EGG) return 7;
+		return -1;
+	}
+
+	/** 持っている出荷品を種類別に数える。 */
 	public static int[] countCrops(Player p) {
-		int[] c = new int[4];
+		int[] c = new int[FarmRules.PRICE.length];
 		Inventory inv = p.getInventory();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
-			int k = cropKind(inv.getItem(i));
+			int k = productKind(inv.getItem(i));
 			if (k >= 0) c[k] += inv.getItem(i).getCount();
 		}
 		return c;
 	}
 
-	/** 作物を全部取り上げる。 */
+	/** 出荷品を全部取り上げる。 */
 	public static void removeCrops(Player p) {
 		Inventory inv = p.getInventory();
-		for (int i = 0; i < inv.getContainerSize(); i++) if (cropKind(inv.getItem(i)) >= 0) inv.setItem(i, ItemStack.EMPTY);
+		for (int i = 0; i < inv.getContainerSize(); i++) if (productKind(inv.getItem(i)) >= 0) inv.setItem(i, ItemStack.EMPTY);
 	}
 
 	public static void removeEgg(Player p) {

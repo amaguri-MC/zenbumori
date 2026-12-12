@@ -85,7 +85,7 @@ public final class CardEngine {
 		new Def(27, "呪ってやる", SPELL, 4, 0, 0, 0, S_CURSE_ALL, 2, R, "相手のモンスター全部と相手に2ダメージ。"),
 		new Def(28, "首なし武者", MON, 5, 5, 4, K_HASTE, F_NONE, 0, SR, "速攻"),
 		new Def(29, "がしゃどくろ", MON, 6, 6, 7, K_GUARD, F_NONE, 0, SR, "守護"),
-		new Def(30, "{NAME}の怨霊", MON, 7, 7, 7, 0, F_SUM_AOE, 2, CR, "出たとき、相手のモンスター全部に2ダメージ。"),
+		new Def(30, "亡霊の怨念", MON, 7, 7, 7, 0, F_SUM_AOE, 2, CR, "出たとき、相手のモンスター全部に2ダメージ。"),
 		new Def(31, "さまよう手", MON, 2, 3, 2, 0, F_DEATH_FACE, 1, C, "やられたとき、相手に1ダメージ。"),
 		new Def(32, "魂の刈り取り", SPELL, 3, 0, 0, 0, S_DMG_MON, 5, R, "相手のモンスター1体に5ダメージ。"),
 	};

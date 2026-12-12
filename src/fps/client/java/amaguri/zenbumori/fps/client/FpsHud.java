@@ -74,6 +74,13 @@ public final class FpsHud {
 		shotMs = System.currentTimeMillis();
 	}
 
+	private static long chargedMs = -99999;
+
+	static void onCharged() {
+		chargedMs = System.currentTimeMillis();
+		Sfx.play(SoundEvents.NOTE_BLOCK_PLING, 1.9f);
+	}
+
 	static void onBomb() {
 		bombMs = System.currentTimeMillis();
 	}
@@ -195,6 +202,15 @@ public final class FpsHud {
 		drawSpecial(g, font, w, h, now);
 		if (down > 0) drawDown(g, font, w, h);
 		double bomb = (now - bombMs) / 600.0;
+		double ch = (now - chargedMs) / 2200.0;
+		if (ch >= 0 && ch < 1) {
+			String t = "スペシャル じゅんびOK！";
+			float sc = 1.8f;
+			txt(g, font, t, w / 2f - tw(font, t, sc) / 2f, h * 0.30f, sc, argb(1 - ch * ch, 0xFFE04A));
+			String k = "[" + FpsClientInit.specialKeyName() + "] ラブボム";
+			txt(g, font, k, w / 2f - tw(font, k, 1.2f) / 2f, h * 0.30f + 20, 1.2f, argb(1 - ch * ch, 0xFFFFFF));
+			g.fillGradient(0, h - h / 4, w, h, argb(0, PINK), argb((1 - ch) * 0.35, PINK));
+		}
 		if (bomb >= 0 && bomb < 1) g.fill(0, 0, w, h, argb((1 - bomb) * 0.6, 0xFFB0D8));
 	}
 
@@ -309,11 +325,19 @@ public final class FpsHud {
 		int bh = 9;
 		g.fill(x - 1, by - 1, x + gw + 1, by + bh + 1, 0xCC05060C);
 		g.fill(x, by, x + gw, by + bh, 0x88303448);
-		int pw = (int) (gw * Mth.clamp(pinkPm / 1000f, 0f, 1f));
-		int uw = (int) (gw * Mth.clamp(purplePm / 1000f, 0f, 1f));
-		g.fill(x, by, x + pw, by + bh, PINK | 0xFF000000);
-		g.fill(x + gw - uw, by, x + gw, by + bh, PURPLE | 0xFF000000);
+		// 左右の色で押し合う：境目はピンクと紫の量の比（まだ塗っていなければ真ん中）
+		int sum = pinkPm + purplePm;
+		float frac = sum <= 0 ? 0.5f : (float) pinkPm / sum;
+		int bx = x + (int) (gw * frac);
+		g.fill(x, by, x + gw, by + bh, PURPLE | 0xFF000000);
+		g.fill(x, by, bx, by + bh, PINK | 0xFF000000);
 		g.fill(x, by, x + gw, by + 2, 0x33FFFFFF);
+		// ぎざぎざの境目としるし
+		for (int yy = 0; yy < bh; yy += 2) {
+			int off = (yy / 2) % 2 == 0 ? -2 : 2;
+			g.fill(bx + off - 1, by + yy, bx + off + 2, by + yy + 2, 0xFFFFFFFF);
+		}
+		g.fill(bx - 1, by - 3, bx + 2, by + bh + 3, 0xFFFFFFFF);
 		String ps = "ピンク " + Math.round(pinkPm / 10f) + "%";
 		String us = "むらさき " + Math.round(purplePm / 10f) + "%";
 		txt(g, font, ps, x, by + bh + 3, 0.8f, argb(1, PINK));
@@ -398,7 +422,7 @@ public final class FpsHud {
 	private static void drawDown(GuiGraphicsExtractor g, Font font, int w, int h) {
 		g.fill(0, 0, w, h, 0xAA202030);
 		g.fillGradient(0, 0, w, h / 2, 0x66FF1020, 0x00FF1020);
-		String d = "ダウン";
+		String d = "やられた！";
 		txt(g, font, d, w / 2f - tw(font, d, 5f) / 2f, h / 2f - 44, 5f, 0xFFFF3B4A);
 		String s = "ふっかつまで " + ((down + 19) / 20);
 		txt(g, font, s, w / 2f - tw(font, s, 2f) / 2f, h / 2f + 12, 2f, 0xFFFFFFFF);
