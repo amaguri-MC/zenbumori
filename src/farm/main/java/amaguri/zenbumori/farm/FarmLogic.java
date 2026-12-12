@@ -153,7 +153,7 @@ public final class FarmLogic implements ChapterLogic {
 		long ct = Director.chapterTicks();
 		if (ct > 0 && ct % FarmRules.DAY_TICKS == 0) newDay(s, FarmRules.dayOf(ct));
 		if (now % 100 == 0) syncHud(s);
-		if (now % 10 == 0) checkMushrooms(s, now);
+		// 毒キノコの伏線は廃止（推理から毒キノコを外したため）
 		switch (ph) {
 			case PH_FARM -> tickFarm(s, now);
 			case PH_NOISE -> tickNoise(s, now);
@@ -432,6 +432,7 @@ public final class FarmLogic implements ChapterLogic {
 		p.sendOverlayMessage(Component.literal("ノーリ「" + line + "」"));
 	}
 
+	@SuppressWarnings("unused")
 	private static void checkMushrooms(MinecraftServer s, long now) {
 		List<Stage.Point> ms = Stage.points("farm.mushroom");
 		if (ms.isEmpty() || phase(s) > PH_FARM + 1) return;

@@ -80,6 +80,7 @@ public final class GameClient {
 	}
 
 	private static void open(OpenGamePayload p) {
+		clearLatch();
 		GameRegistry.Entry e = GameRegistry.get(p.gameId());
 		if (e == null) {
 			Zenbumori.LOGGER.error("no screen game registered: {}", p.gameId());
@@ -130,6 +131,7 @@ public final class GameClient {
 		if (a == null || a.session != session) return;
 		a.view.close();
 		active = null;
+		clearLatch();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gui.screen() instanceof GameScreen) mc.gui.setScreen(null);
 	}
@@ -143,6 +145,7 @@ public final class GameClient {
 			a.processed++;
 		}
 		a.rep = parse(p.rep());
+		clearLatch();
 	}
 
 	private static void tick(Minecraft mc) {
@@ -196,7 +199,12 @@ public final class GameClient {
 			case InputConstants.KEY_V, InputConstants.KEY_F -> In.SPECIAL;
 			default -> 0;
 		};
-		latched |= b;
+		if (active != null && isRep() && !Minecraft.getInstance().isPaused()) latched |= b;
+	}
+
+	/** ゲームを開く・閉じる・代表者が変わる時に呼ぶ（前の押下を次へ持ち越さない）。 */
+	static void clearLatch() {
+		latched = 0;
 	}
 
 	static int readKeys(Window w) {
