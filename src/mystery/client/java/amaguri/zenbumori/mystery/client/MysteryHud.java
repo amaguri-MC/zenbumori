@@ -27,10 +27,12 @@ final class MysteryHud {
 
 	private static int evMask = 0;
 	private static int talkMask = 0;
+	private static int life = 0;
 	private static final Deque<Card> QUEUE = new ArrayDeque<>();
 	private static Card current = null;
 	private static long startMs = 0;
 
+	private static final int PW = 164;
 	private static final int CARD_IN_MS = 380;
 	private static final int CARD_HOLD_MS = 2300;
 	private static final int CARD_FLY_MS = 560;
@@ -51,6 +53,7 @@ final class MysteryHud {
 				int v = Integer.parseInt(p.substring(i + 1).trim());
 				if (p.startsWith("ev")) evMask = v;
 				else if (p.startsWith("talk")) talkMask = v;
+				else if (p.startsWith("life")) life = v;
 			} catch (NumberFormatException ignored) {
 			}
 		}
@@ -70,6 +73,7 @@ final class MysteryHud {
 	static void onReset(String args) {
 		evMask = 0;
 		talkMask = 0;
+		life = 0;
 		QUEUE.clear();
 		current = null;
 	}
@@ -101,10 +105,10 @@ final class MysteryHud {
 
 	/** 右上のパネル。 */
 	private static void drawPanel(GuiGraphicsExtractor g, Font font, int w) {
-		int x = w - 124;
+		int x = w - PW - 4;
 		int y = 6;
-		g.fill(x, y, x + 120, y + 44, 0xDD10102A);
-		g.fill(x, y, x + 120, y + 2, 0xFFFFC83C);
+		g.fill(x, y, x + PW, y + 44, 0xDD10102A);
+		g.fill(x, y, x + PW, y + 2, 0xFFFFC83C);
 		int c = Evidence.count(evMask);
 		Draw.text(g, font, "証拠 " + c + "/" + Evidence.COUNT, x + 6, y + 6, c >= Evidence.COUNT ? 0xFF8CF08C : 0xFFFFFFFF, 1.2f);
 		for (int i = 0; i < Evidence.COUNT; i++) {
@@ -122,11 +126,23 @@ final class MysteryHud {
 			}
 		}
 		int t = Integer.bitCount(talkMask & 7);
-		Draw.text(g, font, "聞き込み " + t + "/3", x + 66, y + 7, t >= 3 ? 0xFF8CF08C : 0xFFC8D2FF, 0.85f);
+		if (life > 0) drawLife(g, font, x, y + 48);
+		Draw.text(g, font, "聞き込み " + t + "/3", x + 76, y + 7, t >= 3 ? 0xFF8CF08C : 0xFFC8D2FF, 0.85f);
+	}
+
+	private static void drawLife(GuiGraphicsExtractor g, Font font, int x, int y) {
+		g.fill(x, y, x + PW, y + 17, 0xDD10102A);
+		Draw.text(g, font, "LIFE", x + 6, y + 5, 0xFFFFDC78, 0.9f);
+		int[] cols = {0xFFE63C34, 0xFFF08228, 0xFFECC83C, 0xFF96DC46, 0xFF46DC6E};
+		for (int i = 0; i < 5; i++) {
+			int cx = x + 36 + i * 24;
+			g.fill(cx, y + 3, cx + 20, y + 14, 0xFF0A0818);
+			g.fill(cx + 1, y + 4, cx + 19, y + 13, i < life ? cols[Math.max(0, Math.min(4, life - 1))] : 0xFF322E46);
+		}
 	}
 
 	private static int slotX(int w, int i) {
-		return w - 124 + 6 + i * 22;
+		return w - PW - 4 + 6 + i * 22;
 	}
 
 	private static void drawCard(GuiGraphicsExtractor g, Font font, int w, int h) {

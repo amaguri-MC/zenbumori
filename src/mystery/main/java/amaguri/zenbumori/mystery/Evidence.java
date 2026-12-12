@@ -8,7 +8,9 @@ import java.util.List;
  * 章の受け渡しの値（料理名・分身の数・扉の記録）が無いとき（/zenbu goto で直接来たとき）は既定値で補う。
  */
 public final class Evidence {
-	public static final int COUNT = 5;
+	public static final int COUNT = 7;
+	/** 探偵の名前（未定。ここだけ直せば全部変わる。台本は {DETECTIVE} / {detective}）。 */
+	public static final String DETECTIVE_NAME = "探偵";
 	public static final String DEFAULT_DISH = "特製オムライス";
 	public static final int DEFAULT_CLONES = 128;
 
@@ -19,6 +21,8 @@ public final class Evidence {
 		{"minecraft:sugar", "minecraft:leather_boots"},
 		{"minecraft:paper"},
 		{"minecraft:writable_book"},
+		{"minecraft:spyglass"},
+		{},
 	};
 
 	private Evidence() {}
@@ -50,6 +54,8 @@ public final class Evidence {
 			case 3 -> "小麦粉の足あと";
 			case 4 -> "扉の記録";
 			case 5 -> "出荷台帳と売上帳";
+			case 6 -> "壁の小さな穴";
+			case 7 -> "胸の傷口";
 			default -> "？？？";
 		};
 	}
@@ -62,6 +68,8 @@ public final class Evidence {
 			case 3 -> "足あと";
 			case 4 -> "扉の記録";
 			case 5 -> "台帳";
+			case 6 -> "小さな穴";
+			case 7 -> "傷口";
 			default -> "？";
 		};
 	}
@@ -73,12 +81,14 @@ public final class Evidence {
 		int s = seen(clones, seen);
 		String log = gateLog(gateLog, clones);
 		return switch (n) {
-			case 1 -> "主人公が作った「" + d + "」。ひと口かじった跡があり、中から紫色のキノコのかけらが見つかった。";
+			case 1 -> "主人公が作った「" + d + "」。ひと口かじった跡があり、紫色のキノコのかけらが混ざっていた。でも、毒の量はごくわずからしい。";
 			case 2 -> "毒キノコ。牧場の畑の裏の暗がりにしか生えていない。外では見かけない。";
 			case 3 -> "台所にこぼれた小麦粉の上に残っていた足あと。とても小さい。人間の大人の足ではない。";
-			case 4 -> "数字の扉の記録「" + log + "」。扉の計算では分身は " + c + " 体のはずだが、この部屋にいるのは " + s + " 体。"
+			case 4 -> "数字の扉の記録「" + log + "」。扉の計算では分身は " + c + " 体のはずだが、この部屋に付いてきたのは " + s + " 体。"
 				+ (c - s) + " 体足りない。";
 			case 5 -> "ノーリの出荷台帳とガランの売上帳。事件のあった時刻はどちらも仕事中で、記録がびっしり残っている。";
+			case 6 -> "最後の部屋の扉の横の壁にあいた、ごく小さな穴。人間の大人はもちろん、子どもでも通れない。部屋は密室のはずだったが…。";
+			case 7 -> "倒れていた人の胸に、針で刺したような小さな傷。血は出ていない。死因は毒キノコではなく、小さな物での一突きのようだ。";
 			default -> "";
 		};
 	}
@@ -91,6 +101,8 @@ public final class Evidence {
 			case 3 -> "小麦粉の上に、小さな足あと。";
 			case 4 -> "扉の記録だ。数が合わない…？";
 			case 5 -> "帳簿には、細かい記録がびっしり。";
+			case 6 -> "壁に、とても小さな穴がある…？";
+			case 7 -> "小さな刺し傷…毒ではなさそうだ。";
 			default -> "";
 		};
 	}

@@ -27,6 +27,13 @@ public final class CourtSim implements GameSim {
 	public static final int P_PICK = 7;
 	public static final int P_OVER = 8;
 	public static final int P_ESCAPE = 9;
+	/** 間（ツッコミしろ）：何も進まない 70 tick。 */
+	public static final int P_BEAT = 10;
+	/** 「くらえ！」（証拠をつきつける演出）。 */
+	public static final int P_THROW = 11;
+	public static final int THROW_TICKS = 28;
+	public int pendingEv = 0;
+	public static final int BEAT_TICKS = 70;
 
 	// ----- 次の動き -----
 	private static final int AF_BAND = 0;
@@ -35,6 +42,7 @@ public final class CourtSim implements GameSim {
 	private static final int AF_PICK = 3;
 	private static final int AF_CONFESS = 4;
 	private static final int AF_ESCAPE = 5;
+	private static final int AF_FINISH = 7;
 
 	// ----- 効果音の合図（view が afterTick で読む） -----
 	public static final int SFX_BLIP = 1;
@@ -148,11 +156,15 @@ public final class CourtSim implements GameSim {
 			}
 			case AF_NEXT -> {
 				if (caseNo < script.caseCount()) startCase(caseNo + 1, true);
-				else startConclusion(true);
+				else {
+					phase = P_BEAT;
+					timer = 0;
+					speakerKey = "";
+				}
 			}
-			case AF_PICK -> {
-				phase = P_PICK;
-				timer = 0;
+			case AF_FINISH -> {
+				done = true;
+				result = "solved;life=" + life;
 			}
 			case AF_CONFESS -> dialogue(script.confession, AF_ESCAPE);
 			case AF_ESCAPE -> {
@@ -215,11 +227,7 @@ public final class CourtSim implements GameSim {
 		caseNo = script.caseCount() + 1;
 		sel = 0;
 		speakerKey = "";
-		if (withIntro) dialogue(script.conclusionIntro, AF_PICK);
-		else {
-			phase = P_PICK;
-			timer = 0;
-		}
+		dialogue(script.conclusionIntro, AF_FINISH);
 	}
 
 	private CourtScript.Case cur() {
@@ -278,12 +286,7 @@ public final class CourtSim implements GameSim {
 
 	/** 候補が並ぶ画面を出す場面か（指名の前後。チビの白状の間は出さない）。 */
 	public boolean pickScene() {
-		if (caseNo <= script.caseCount()) return false;
-		return switch (phase) {
-			case P_PICK, P_MISS -> true;
-			case P_DIALOGUE -> after != AF_ESCAPE;
-			default -> false;
-		};
+		return false;
 	}
 
 	/** 今は犯人の指名の場面か。 */
@@ -335,8 +338,6 @@ public final class CourtSim implements GameSim {
 						phase = P_OVER;
 						timer = 0;
 						sfx |= SFX_OVER;
-					} else if (missReturn == AF_PICK) {
-						dialogue(script.conclusionWrong, AF_PICK);
 					} else {
 						CourtScript.Case c = cur();
 						List<CourtScript.Line> w = c.wrong;
@@ -346,10 +347,16 @@ public final class CourtSim implements GameSim {
 				}
 			}
 			case P_PICK -> tickPick(pressed);
+			case P_THROW -> {
+				if (timer >= THROW_TICKS) resolvePresent(pendingEv);
+			}
+			case P_BEAT -> {
+				if (timer >= BEAT_TICKS) startConclusion(true);
+			}
 			case P_OVER -> {
 				if (timer >= OVER_TICKS) {
 					done = true;
-					result = "over;case=" + Math.min(caseNo, script.caseCount() + 1);
+					result = "over;case=" + Math.min(caseNo, script.caseCount());
 				}
 			}
 			case P_ESCAPE -> {
@@ -475,6 +482,13 @@ public final class CourtSim implements GameSim {
 
 	/** 証拠をつきつける（今の証言に）。 */
 	private void present(int ev) {
+		pendingEv = ev;
+		phase = P_THROW;
+		timer = 0;
+		sfx |= SFX_PRESS;
+	}
+
+	private void resolvePresent(int ev) {
 		variant = rng.nextInt(1000);
 		if (script.correct(caseNo, stmt + 1, ev)) {
 			phase = P_CUTIN;

@@ -2,13 +2,14 @@
 #  法廷の台本（下書き。あとからここを直すだけで台詞が変わる）
 #
 #  書式
-#    [節]            [common] [prologue] [case 1]〜[case 3] [conclusion] [culprit]
+#    [節]            [common] [prologue] [case 1]〜[case 4] [conclusion]
 #    key: 値         同じ key を並べると複数行になる（上から順に出る）
 #    台詞            話者|立ち絵|本文
 #                    話者 - は地の文。立ち絵は novel/<名前>（空なら変えない）。
 #                    本文の先頭に {shake}（画面ゆれ）{flash}（光る）。\n で改行。
 #    変数            {NAME}=ヒロイン {PLAYER}=代表者 {DISH}=料理名 {CLONES} {SEEN}
-#                    {EV1}〜{EV5}=証拠の名前
+#                    {DETECTIVE}=探偵の名前（Evidence.DETECTIVE_NAME の 1 か所）
+#                    {EV1}〜{EV7}=証拠の名前
 #
 #  [case N] の項目
 #    title:   帯に出るタイトル
@@ -20,23 +21,27 @@
 #    refute:  正解した後の台詞
 #    wrong:   間違えた時の台詞（無ければ [common] の wrong）
 #
-#  証拠の番号: 1=料理 2=毒キノコ 3=小麦粉の足あと 4=扉の記録 5=出荷台帳と売上帳
+#  証拠の番号: 1=料理 2=毒キノコ 3=小麦粉の足あと 4=扉の記録 5=出荷台帳と売上帳 6=壁の小さな穴 7=胸の傷口
+#
+#  [conclusion] の最後の台詞が終わると、法廷の画面は閉じてマイクラの画面に戻る。
+#  そこで、後ろについてくる分身の中の「針を持った 1 体」を右クリックで指名する。
 # ====================================================================
 
 [common]
 press: 裁判長|| ふむ…その発言について、もう少し詳しく聞かせてください。
 press: 裁判長|| 証人は、落ち着いて答えてください。
-press: シャロン|detective_normal|もう少しだけ、この発言を掘り下げてみましょう。
+press: {DETECTIVE}|detective_normal|もう少しだけ、この発言を掘り下げてみましょう。
 wrong: 裁判長|| その証拠は、今の発言とは関係がないようですが…？
 wrong: 裁判長|| 弁護側、それでは話が噛み合いませんよ。
 wrong: 裁判長|| ううむ、その証拠で何を示したいのですか？
 
 [prologue]
-line: 裁判長|| これより、{NAME} 昏倒事件の審理を始めます。
-line: 裁判長|| 事件の現場は、呪いの館の最後の部屋。{NAME} は毒キノコ入りの料理を口にして倒れた、とされています。
-line: シャロン|detective_normal|犯人はまだ決まっていません。ですが、この中にいるのは確かです。
-line: シャロン|detective_normal|{PLAYER} さん、証言の矛盾を見つけたら、証拠をつきつけてください。
-line: シャロン|detective_point|間違えすぎると審理は打ち切り。ライフがなくなる前に、真実にたどり着きましょう！
+line: 裁判長|| これより、{NAME} 殺害事件の審理を始めます。
+line: 裁判長|| 現場は呪いの館の最後の部屋。{NAME} は倒れているところを発見されました。
+line: {DETECTIVE}|detective_normal|部屋の扉は、カードの勝負に勝つまで閉ざされたまま。つまり、現場は密室でした。
+line: {DETECTIVE}|detective_normal|犯人はまだ決まっていません。ですが、この中にいるのは確かです。
+line: {DETECTIVE}|detective_normal|{PLAYER} さん、証言の矛盾を見つけたら、証拠をつきつけてください。
+line: {DETECTIVE}|detective_point|間違えすぎると審理は打ち切り。ライフがなくなる前に、真実にたどり着きましょう！
 line: 裁判長|| では、最初の証人を。
 
 # --------------------------------------------------------------------
@@ -57,79 +62,87 @@ p3: ノーリ|shipper_sweat|この牧場の外から来たに決まっている�
 p4: ノーリ|shipper_normal|ガランは行商人だろう。外からいろんな物を持ってくるんだ。
 p5: ノーリ|shipper_sweat|…あそこは暗いし、キノコが生えているから近づくなって、ぼく自身が言ったんだ。
 weak: 3|2
-refute: シャロン|detective_point|{flash}その証言には、矛盾があります！
-refute: シャロン|detective_point|この毒キノコは、牧場の畑の裏の暗がりにしか生えていません。外から持ち込む必要などないのです。
+refute: {DETECTIVE}|detective_point|{flash}その証言には、矛盾があります！
+refute: {DETECTIVE}|detective_point|この毒キノコは、牧場の畑の裏の暗がりにしか生えていません。外から持ち込む必要などないのです。
 refute: ノーリ|shipper_sweat|{shake}うっ…！ た、たしかに…そのキノコは、ここに生えているやつだ…
 refute: 裁判長|| つまり、毒キノコは牧場の中で手に入った、ということですね。
-refute: ガラン|merchant_normal|{shake}待て待て！ ならばハッキリしている！ 料理を作ったのは、そこの主人公だ！
+refute: ガラン|merchant_normal|{shake}待て待て！ ならハッキリしている！ 料理を作ったのは、そこの主人公だ！
 wrong: ノーリ|shipper_normal|ええと…それは、いま話した内容とは関係がないんじゃないかな？
 
 # --------------------------------------------------------------------
 [case 2]
-title: 証言その2　小麦粉の足あと
+title: 証言その2　本当の死因
 witness: ガラン|merchant_normal
 intro: ガラン|merchant_normal|行商人のガランだ。俺の見たことを話させてもらうぞ。
 s: あの{DISH}を作ったのは、そこの主人公だ。
-s: 毒キノコは料理に混ぜてあった。混ぜられるのは作った本人だけだ！
-s: 台所の小麦粉の上には、主人公の足あとがくっきり残っていたぞ。
+s: {NAME} の死因は、料理に混ぜられた毒キノコの毒だ。間違いない！
+s: 毒を混ぜられるのは、料理を作った本人だけだ。
 s: 犯人は主人公で決まりだ！ 言い逃れはできないぜ。
 s: 俺はずっと売上帳をつけていた。館には近づいてもいない。
 p1: ガラン|merchant_normal|音ゲーでせっせと作っていたのを、この目で見たからな。
-p2: ガラン|merchant_normal|料理を作った者が犯人。単純な話じゃないか。
-p3: ガラン|merchant_normal|{shake}主人公の足でなければ、いったい誰の足だと言うんだ？
-p3: ガラン|merchant_normal|見ろ、こんなにはっきり残っているじゃないか！
+p2: ガラン|merchant_normal|{shake}毒キノコ入りの料理を食べて倒れた。ほかに何がある？
+p2: ガラン|merchant_normal|死因は毒。これは絶対に動かない事実だ！
+p3: ガラン|merchant_normal|料理を作った者が犯人。単純な話じゃないか。
 p4: ガラン|merchant_normal|証拠も証言もそろっている。これ以上、何が必要なんだ？
 p5: ガラン|merchant_normal|帳簿を見ればわかる。その時刻、俺は店先で売っていたんだ。
-weak: 3|3
-refute: シャロン|detective_point|{flash}その証言、待ってください！
-refute: シャロン|detective_point|あの足あとは、とても小さい。{PLAYER} さんの足とは、まるで大きさがちがいます。
-refute: ガラン|merchant_normal|{shake}ぐっ…！ 言われてみれば、手のひらほどの大きさだ…
-refute: 裁判長|| ならば、その足あとの持ち主は、いったい誰なのですか？
-refute: ワトソン|assistant_normal|…では、わたしから証言をいたします。
+weak: 2|7
+refute: {DETECTIVE}|detective_point|{flash}待ってください！ 死因は毒ではありません！
+refute: {DETECTIVE}|detective_point|{NAME} の胸には、針で刺したような小さな傷がありました。毒キノコは、死因ではないのです。
+refute: ガラン|merchant_normal|{shake}な、なんだと…！ 刺し傷…？
+refute: 裁判長|| 毒キノコ入りの料理は、事件の本筋ではなかった、ということですね。
+refute: ワトソン|assistant_normal|…それなら、わたしから整理させてください。
 
 # --------------------------------------------------------------------
 [case 3]
-title: 証言その3　足りない分身
+title: 証言その3　密室の出入り
 witness: ワトソン|assistant_normal
-intro: ワトソン|assistant_normal|探偵助手のワトソンです。整理してお話ししますね。
-s: 足あとが小さいなら、小柄な人物の犯行ということになります。
-s: ですが、この館に小さな子どもなんていません。
-s: ここにいるのは大人ばかり。小さな犯人など、あり得ないのです。
-s: それに、数字の扉の分身たちは、ただの飾りにすぎません。
-s: 分身はみんな、{PLAYER} さんの後ろをおとなしく付いてきただけです。
-p1: ワトソン|assistant_normal|はい。体の大きさと足あとの大きさは、だいたい比例しますから。
-p2: ワトソン|assistant_normal|{shake}この館に子どもがいたら、とっくに見つけているはずです。
-p3: ワトソン|assistant_normal|大人の足あとは、あんなに小さくなりません。ご存じでしょう？
-p4: ワトソン|assistant_normal|ただの数字ですよ、+100 とか ×2 とか…事件には関係ありません。
-p5: ワトソン|assistant_normal|そのとおりです。みんな、おとなしく整列していました。
-weak: 2|4
-refute: シャロン|detective_point|{flash}いいえ、小さい者はいます。ここに！
-refute: シャロン|detective_point|扉の記録では、分身は {CLONES} 体のはず。ところが、この部屋に付いてきたのは {SEEN} 体だけです。
-refute: ワトソン|assistant_normal|{shake}あっ…足りない…！？
-refute: シャロン|detective_point|そう、小さな分身が 1 体だけ、先回りしていたのです。小さな足あとの持ち主は、その分身です。
-refute: 裁判長|| …となると、犯人は。
+intro: ワトソン|assistant_normal|{DETECTIVE}の助手、ワトソンです。現場の状況を整理しますね。
+s: 現場の部屋は密室でした。扉はカードに勝つまで開きませんでした。
+s: 扉を開けて最初に入ったのは、{PLAYER} さんたちです。
+s: 出入り口は、あの扉ひとつだけ。ほかに部屋へ入る方法はありません。
+s: つまり、{NAME} を刺せたのは、扉を開けた {PLAYER} さんだけ。
+s: …ということになりますが、{PLAYER} さんがそんなことをするとは思えません。
+p1: ワトソン|assistant_normal|はい。中からは誰も出てきませんでしたし、外からも入れませんでした。
+p2: ワトソン|assistant_normal|その時、{NAME} さんはもう倒れていたんです。
+p3: ワトソン|assistant_normal|{shake}壁はぶ厚い石でできています。ほかに入口なんて、ありませんよ。
+p4: ワトソン|assistant_normal|状況だけ見れば、そうなってしまうんです…。
+p5: ワトソン|assistant_normal|ええ、わたしは {PLAYER} さんを信じています。
+weak: 3|6
+refute: {DETECTIVE}|detective_point|{flash}いいえ、入口はもうひとつありました！
+refute: {DETECTIVE}|detective_point|扉の横の壁に、とても小さな穴があいています。人は通れませんが、小さな者なら…！
+refute: ワトソン|assistant_normal|{shake}あっ…あんな所に穴が…！
+refute: {DETECTIVE}|detective_normal|穴の近くには、小麦粉にくっきり残った、小さな足あとも…。
+refute: {DETECTIVE}|detective_normal|小さな穴…小さな足あと…まるで、子供…？
+refute: {DETECTIVE}|detective_normal|…いえ、この館に子供なんて、いないはず…。
+refute: 裁判長|| 弁護側、犯人は子供だというのですか？ 館には、そんな人物は見当たりませんが。
+
+# --------------------------------------------------------------------
+[case 4]
+title: 証言その4　つながっていた扉
+witness: ガラン|merchant_normal
+intro: ガラン|merchant_normal|ふん、子供だと？ 笑わせるな。もう一度、俺が話してやる。
+s: 小さな足あとに、小さな穴。…まあ、子供のしわざに見えなくもないな。
+s: だが、この館に子供なんているはずがない。いたら、とっくに見つけている。
+s: 足あとも穴も、どうせネズミだ。ネズミ穴にネズミの足あと、それで説明がつく。
+s: 数字の扉をくぐった分身たちも、ただの飾りだ。事件とは関係ない。
+s: つまり、犯人は誰かわからん。審理は打ち切りにするべきだ！
+p1: ガラン|merchant_normal|言い方はともかく、ほかに説明のしようがないだろう。
+p2: ガラン|merchant_normal|{shake}この館に子供？ そんな者は一人もいない！
+p3: ガラン|merchant_normal|ネズミが針を持って人を刺すか？ …いや、わからんが、そう考えるしかないだろう。
+p4: ガラン|merchant_normal|ただの数字の扉だ。+100 とか ×2 とか、遊びみたいなもんだろう。
+p5: ガラン|merchant_normal|証拠も犯人もわからないなら、これ以上は無駄だ。
+weak: 4|4
+refute: {DETECTIVE}|detective_point|{flash}待ってください。その数字の扉こそ、答えです！
+refute: {DETECTIVE}|detective_point|扉の記録では、分身は {CLONES} 体のはず。ところが、この部屋に付いてきたのは {SEEN} 体だけでした。
+refute: ガラン|merchant_normal|{shake}…足りない…？ あ、あの分身どもは、ついさっき生まれたばかり…
+refute: {DETECTIVE}|detective_point|そう…分身は、ついさっきの数字の扉で生まれたもの。「この館に子供はいない」、その通りです。
+refute: {DETECTIVE}|detective_normal|けれど、小さな分身なら、あの小さな穴を通れます。
+refute: {DETECTIVE}|detective_point|{shake}あの数字の扉…実は、犯行現場につながっていたのです！
+refute: 裁判長|| ま、まさか…犯人は…。
 
 # --------------------------------------------------------------------
 [conclusion]
-intro: 裁判長|| 弁護側。事件の犯人を指名してください。
-intro: シャロン|detective_normal|毒キノコの出どころ。小さな足あと。そして、足りない分身。
-intro: シャロン|detective_point|すべての謎は、この人物に行き着きます！
-wrong: シャロン|detective_normal|…いえ、違います。証拠と合いません。もう一度、考え直しましょう。
-wrong: 裁判長|| 弁護側、その人物が犯人だという証拠はありませんよ。
-ok: シャロン|detective_point|{flash}犯人は……{PLAYER} さんの分身の、1 体だ！
-ok: 裁判長|| な、なんと…分身の中に犯人が…！
-cand: {PLAYER}|
-cand: ノーリ|shipper_normal
-cand: ガラン|merchant_normal
-cand: ワトソン|assistant_normal
-cand: 分身の1体|chibi_normal
-answer: 5
-
-# --------------------------------------------------------------------
-[culprit]
-line: チビ|chibi_normal|{shake}うっ…うう…！
-line: チビ|chibi_cry|本体ばっかりモテてずるい！ ぼくだって {NAME} に好かれたかった…
-line: ワトソン|assistant_normal|それで、毒キノコを料理に…？
-line: チビ|chibi_cry|…ごめんなさいっ！
-line: チビ|chibi_cry|{shake}でも、つかまってやるもんかー！
-escape: 逃げたぞ！
+intro: {DETECTIVE}|detective_normal|廊下のあと、1 体の分身が本体の行列をこっそり抜け出し、小さな穴から先に部屋へ入った。
+intro: {DETECTIVE}|detective_normal|{NAME} を針で刺し、何食わぬ顔で行列へ戻った…。
+intro: {DETECTIVE}|detective_point|その分身は今も、{PLAYER} さんの後ろにいます。針を持ったまま！
+intro: 裁判長|| 事件の犯人を指名してください。

@@ -69,6 +69,7 @@ public final class CourtScript {
 		java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
 		m.put("NAME", n);
 		m.put("PLAYER", p);
+		m.put("DETECTIVE", Evidence.DETECTIVE_NAME);
 		m.put("DISH", Evidence.dish(dish));
 		m.put("CLONES", String.valueOf(c));
 		m.put("SEEN", String.valueOf(s));
@@ -251,7 +252,7 @@ public final class CourtScript {
 	/** 台本の不備（無ければ空）。ゲームテストで確かめる。 */
 	public String validate() {
 		StringBuilder b = new StringBuilder();
-		if (cases.size() != 3) b.append("cases=").append(cases.size()).append(' ');
+		if (cases.size() != 4) b.append("cases=").append(cases.size()).append(' ');
 		for (int i = 0; i < cases.size(); i++) {
 			Case c = cases.get(i);
 			if (c.statements.size() < 3) b.append("case").append(i + 1).append(" statements ");
@@ -260,9 +261,7 @@ public final class CourtScript {
 			if (c.refute.isEmpty()) b.append("case").append(i + 1).append(" refute ");
 			if (c.witnessPortrait.isEmpty()) b.append("case").append(i + 1).append(" witness ");
 		}
-		if (candidateNames.size() != 5) b.append("cands=").append(candidateNames.size()).append(' ');
-		if (answer < 0 || answer >= candidateNames.size()) b.append("answer ");
-		if (confession.isEmpty()) b.append("confession ");
+		if (conclusionIntro.isEmpty()) b.append("conclusion ");
 		if (commonWrong.isEmpty() || commonPress.isEmpty()) b.append("common ");
 		return b.toString().trim();
 	}

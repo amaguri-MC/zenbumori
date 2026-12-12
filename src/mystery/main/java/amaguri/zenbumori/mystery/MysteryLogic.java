@@ -29,6 +29,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -49,9 +52,15 @@ public final class MysteryLogic implements ChapterLogic {
 	static final String FLAG_DONE = "mystery.done";
 	static final String PROP_TAG = "zb_myst";
 	static final String PROP_EV_TAG = "zb_myst_ev";
+	/** 台や床に置く証拠（1〜6）。7 は倒れた人の傷（本人を右クリック）。 */
+	static final int PROP_COUNT = 6;
 
-	/** 0 = 調査、1 = 法廷、2 = 逃走の演出、3 = 終わり（advance 済み）。 */
+	/** 0 = 調査、1 = 法廷、2 = 逃走の演出、3 = 終わり（advance 済み）、4 = 犯人の指名（マイクラの画面）、5 = 白状。 */
 	private static int phase = 0;
+	/** 冒頭の演出（死んでる…!? → 探偵の登場）が終わったか。 */
+	private static boolean ready = false;
+	private static int pickLife = 5;
+	private static UUID needleId = null;
 	private static long readyAt = -1;
 	private static long escapeStart = 0;
 	private static long lastHint = 0;
@@ -66,13 +75,17 @@ public final class MysteryLogic implements ChapterLogic {
 	@Override
 	public void enter(MinecraftServer s) {
 		phase = 0;
+		ready = false;
 		readyAt = -1;
 		lastHint = 0;
 		hintIdx = 0;
 		chibiId = null;
+		needleId = null;
+		pickLife = 5;
 		TASKS.clear();
 		sweepProps(s);
 		Actors.removeTag(s, "mystery.");
+		Actors.removeTag(s, "horror.detective");
 		Director.setFlag(s, FLAG_EV, 0);
 		Director.setFlag(s, FLAG_TALK, 0);
 		Director.setFlag(s, FLAG_DONE, 0);
@@ -80,20 +93,46 @@ public final class MysteryLogic implements ChapterLogic {
 		placePlayers(s);
 		setupLeftovers(s);
 		spawnPeople(s);
-		spawnEvidenceProps(s);
 		Director.effect(s, "mystery.reset", "");
-		syncHud(s);
-		Director.objective(s, "証拠を集めて、みんなに話を聞こう");
-		Director.telop(s, "推理パート", "証拠を集めて、聞き込みをしよう", 0xFFC83C, 70);
-		say(s, "さあ、調べましょう。台の上の物を右クリックして、証拠を集めるのです。", 200);
+		Director.objective(s, "");
+		// 冒頭：探偵より先に「死んでる…!?」。そのあと間をおいて探偵が現れる（ツッコミしろ）
+		later(20, () -> {
+			String name = Director.heroineName(s);
+			Director.telop(s, name + "が死んでる...!?", "", 0xFF4040, 90);
+			ServerPlayer rep = Director.rep(s);
+			String who = rep == null ? "あなた" : rep.getName().getString();
+			for (ServerPlayer p : Director.party(s)) p.sendSystemMessage(Component.literal("<" + who + "> " + name + "が死んでる...!?"));
+			Stage.Point b = Stage.point("mansion.body");
+			if (Stage.level(s) != null) {
+				Stage.level(s).playSound(null, b.pos().x, b.pos().y, b.pos().z, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.AMBIENT, 1.0f, 0.5f);
+			}
+		});
+		later(130, () -> {
+			ActorEntity det = Actors.spawn(s, Stage.point("mansion.detective"), "detective", Evidence.DETECTIVE_NAME, "mystery.detective");
+			Director.telop(s, "犯人はこの中にいます！", Evidence.DETECTIVE_NAME, 0xFFFFFF, 90);
+			if (det != null) det.say("犯人はこの中にいます！", 120);
+			ServerLevel lv = Stage.level(s);
+			if (lv != null && det != null) lv.sendParticles(ParticleTypes.POOF, det.getX(), det.getY() + 0.5, det.getZ(), 12, 0.2, 0.3, 0.2, 0.03);
+		});
+		later(290, () -> {
+			spawnEvidenceProps(s);
+			ready = true;
+			lastHint = Director.chapterTicks();
+			syncHud(s);
+			Director.objective(s, objectiveText(s));
+			Director.telop(s, "推理パート", "証拠を集めて、聞き込みをしよう", 0xFFC83C, 70);
+			say(s, "さあ、調べましょう。台の上の物を右クリックして、証拠を集めるのです。", 200);
+		});
 	}
 
 	@Override
 	public void exit(MinecraftServer s) {
 		TASKS.clear();
 		phase = 0;
+		ready = false;
 		readyAt = -1;
 		chibiId = null;
+		needleId = null;
 		Actors.removeTag(s, "mystery.");
 		Actors.removeTag(s, "horror.");
 		sweepProps(s);
@@ -119,7 +158,8 @@ public final class MysteryLogic implements ChapterLogic {
 				t.run.run();
 			}
 		}
-		if (phase == 0) tickInvestigate(s, now);
+		if (phase == 0 && ready) tickInvestigate(s, now);
+		else if (phase == 4) tickPick(s, now);
 		else if (phase == 2) tickEscape(s, now);
 	}
 
@@ -159,12 +199,7 @@ public final class MysteryLogic implements ChapterLogic {
 			ActorEntity a = Actors.spawn(s, b, "heroine", Director.heroineName(s), "mystery.body");
 			if (a != null) a.setActorPose(ActorEntity.POSE_LYING);
 		}
-		// 探偵シャロン
-		List<ActorEntity> dets = Actors.find(s, "horror.detective");
-		for (ActorEntity a : dets) a.setTag("mystery.detective");
-		if (dets.isEmpty() && Actors.find(s, "mystery.detective").isEmpty()) {
-			Actors.spawn(s, Stage.point("mansion.detective"), "detective", "シャロン", "mystery.detective");
-		}
+		// 探偵は冒頭の演出のあとに自分で出す
 		// 分身
 		List<ActorEntity> clones = Actors.find(s, "horror.clone");
 		for (ActorEntity a : clones) a.setTag("mystery.clone");
@@ -187,11 +222,11 @@ public final class MysteryLogic implements ChapterLogic {
 			for (int i = 0; i < clones.size(); i++) place(clones.get(i), cp, i);
 		}
 		// 真犯人の分身「チビ」は、ならんだ分身のいちばん端にまぎれている
-		ActorEntity chibi = Actors.spawn(lv, formation(cp, clones.size()), cp.yaw(), skin, null, "mystery.chibi");
+		ActorEntity chibi = Actors.spawn(lv, formation(cp, clones.size()), cp.yaw(), skin, null, "mystery.clone_needle");
 		if (chibi != null) {
 			chibi.setActorScale(scale);
 			chibi.setOwner(owner);
-			chibiId = chibi.getUUID();
+			needleId = chibi.getUUID();
 		}
 	}
 
@@ -230,23 +265,25 @@ public final class MysteryLogic implements ChapterLogic {
 
 	// ------------------------------------------------------------------ 証拠の台
 
-	/** 証拠の置き場（番号 1〜5 = mansion.evidence[0..4]）。地点が無ければ最後の部屋の入口に並べる。 */
+	/** 証拠の置き場（番号 1〜5 = mansion.evidence[0..4]、6 = mansion.tiny_hole）。地点が無ければ最後の部屋の入口に並べる。 */
 	static Vec3 evidencePos(MinecraftServer s, int n) {
+		if (n == 6 && Stage.hasPoint("mansion.tiny_hole")) return Stage.point("mansion.tiny_hole").pos();
 		List<Stage.Point> pts = Stage.points("mansion.evidence");
-		if (n - 1 < pts.size()) return pts.get(n - 1).pos();
+		if (n <= 5 && n - 1 < pts.size()) return pts.get(n - 1).pos();
 		Stage.Point sp = Stage.point("mansion.final_spawn");
-		return sp.pos().add((n - 3) * 2.0, 0, 3.0);
+		return sp.pos().add((n - 4) * 2.0, 0, 3.0);
 	}
 
-	/** 台の上面の高さ（点の少し下まで見て、最初に見つかったブロックの上）。 */
+	/** 台の上面の高さ。点がブロックの中なら上へずらし、そこから下へ最初の床を探す（埋まらない）。 */
 	static double surfaceY(ServerLevel lv, Vec3 p) {
 		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-		int y0 = (int) Math.floor(p.y) + 1;
-		for (int y = y0; y >= y0 - 4; y--) {
-			m.set((int) Math.floor(p.x), y, (int) Math.floor(p.z));
-			if (!lv.getBlockState(m).isAir()) return y + 1.0;
-		}
-		return p.y;
+		int x = (int) Math.floor(p.x), z = (int) Math.floor(p.z);
+		int y = (int) Math.floor(p.y);
+		int guard = 0;
+		while (guard++ < 8 && (!lv.getBlockState(m.set(x, y, z)).isAir() || !lv.getBlockState(m.set(x, y + 1, z)).isAir())) y++;
+		int lowest = y - 5;
+		while (y > lowest && lv.getBlockState(m.set(x, y - 1, z)).isAir()) y--;
+		return y;
 	}
 
 	private static <T extends Entity> T spawnProp(ServerLevel lv, EntityType<T> type, CompoundTag nbt, Vec3 pos, String... tags) {
@@ -272,7 +309,7 @@ public final class MysteryLogic implements ChapterLogic {
 	private static void spawnEvidenceProps(MinecraftServer s) {
 		ServerLevel lv = Stage.level(s);
 		if (lv == null) return;
-		for (int n = 1; n <= Evidence.COUNT; n++) {
+		for (int n = 1; n <= PROP_COUNT; n++) {
 			Vec3 p = evidencePos(s, n);
 			double y = surfaceY(lv, p) + 0.5;
 			String[] items = Evidence.PROPS[n - 1];
@@ -339,7 +376,7 @@ public final class MysteryLogic implements ChapterLogic {
 		}
 		if (n < 1 || n > Evidence.COUNT) return InteractionResult.PASS;
 		MinecraftServer s = sp.level().getServer();
-		if (Director.chapter(s) != amaguri.zenbumori.Chapter.MYSTERY || phase != 0) return InteractionResult.PASS;
+		if (Director.chapter(s) != amaguri.zenbumori.Chapter.MYSTERY || phase != 0 || !ready) return InteractionResult.PASS;
 		collect(s, sp, n);
 		return InteractionResult.SUCCESS_SERVER;
 	}
@@ -347,16 +384,20 @@ public final class MysteryLogic implements ChapterLogic {
 	/** 登場人物を右クリック。 */
 	public static void onActorClick(ServerPlayer p, ActorEntity actor) {
 		MinecraftServer s = p.level().getServer();
-		if (Director.chapter(s) != amaguri.zenbumori.Chapter.MYSTERY || phase != 0) return;
+		if (Director.chapter(s) != amaguri.zenbumori.Chapter.MYSTERY) return;
 		String tag = actor.tag();
+		if (phase == 4) {
+			pickClick(s, p, actor);
+			return;
+		}
+		if (phase != 0 || !ready) return;
 		switch (tag) {
 			case "mystery.shipper" -> interview(s, p, "nori", 1);
 			case "mystery.merchant" -> interview(s, p, "garan", 2);
 			case "mystery.assistant" -> interview(s, p, "watson", 4);
 			case "mystery.detective" -> detectiveTalk(s, p, actor);
-			case "mystery.chibi" -> actor.say("ぼ、ぼくは何も知らないよ…！", 50);
-			case "mystery.clone" -> actor.say(new String[] {"…", "ぞろぞろ…", "ぼくは本体のおまけ。", "なにも見てないよ！"}[(int) (Director.serverTicks() % 4)], 40);
-			case "mystery.body" -> p.sendSystemMessage(Component.literal(Director.heroineName(s) + " は倒れている…（毒キノコの料理を食べたらしい）"), true);
+			case "mystery.clone", "mystery.clone_needle" -> actor.say(new String[] {"…", "ぞろぞろ…", "ぼくは本体のおまけ。", "なにも見てないよ！"}[(int) (Director.serverTicks() % 4)], 40);
+			case "mystery.body" -> collect(s, p, 7);
 			default -> {
 			}
 		}
@@ -373,13 +414,13 @@ public final class MysteryLogic implements ChapterLogic {
 		}
 		mask |= bit;
 		Director.setFlag(s, FLAG_EV, mask);
-		Vec3 pos = evidencePos(s, n);
+		Vec3 pos = n <= PROP_COUNT ? evidencePos(s, n) : Stage.point("mansion.body").pos();
 		ServerLevel lv = Stage.level(s);
 		if (lv != null) {
 			lv.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.x, surfaceY(lv, pos) + 0.6, pos.z, 12, 0.3, 0.3, 0.3, 0.05);
 			lv.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.6f);
 		}
-		removeEvidenceProps(s, n);
+		if (n <= PROP_COUNT) removeEvidenceProps(s, n);
 		int clones = Evidence.clones(Director.flag(s, "horror.clones"));
 		String title = Evidence.name(n, dish(s));
 		String text = Evidence.text(n, dish(s), clones, Director.flag(s, "horror.clones_seen"), Director.text(s, "horror.gate_log"));
@@ -389,7 +430,7 @@ public final class MysteryLogic implements ChapterLogic {
 		say(s, Evidence.found(n), 120);
 		lastHint = Director.chapterTicks();
 		Director.objective(s, objectiveText(s));
-		if (c >= Evidence.COUNT) Director.telop(s, "証拠 5/5", "証拠はそろった！", 0x8CF08C, 60);
+		if (c >= Evidence.COUNT) Director.telop(s, "証拠 7/7", "証拠はそろった！", 0x8CF08C, 60);
 	}
 
 	private static String dish(MinecraftServer s) {
@@ -401,7 +442,7 @@ public final class MysteryLogic implements ChapterLogic {
 		int talk = Integer.bitCount(Director.flag(s, FLAG_TALK) & 7);
 		if (ev >= Evidence.COUNT && talk >= 3) return "法廷が開かれる…";
 		if (ev >= Evidence.COUNT) return "全員に聞き込みをするか、探偵シャロンに話しかけよう";
-		return "証拠を集めよう（" + ev + "/5）　聞き込み（" + talk + "/3）";
+		return "証拠を集めよう（" + ev + "/7）　聞き込み（" + talk + "/3）";
 	}
 
 	// ------------------------------------------------------------------ 聞き込み
@@ -409,6 +450,7 @@ public final class MysteryLogic implements ChapterLogic {
 	private static Map<String, String> extras(MinecraftServer s) {
 		int clones = Evidence.clones(Director.flag(s, "horror.clones"));
 		Map<String, String> m = new LinkedHashMap<>();
+		m.put("detective", Evidence.DETECTIVE_NAME);
 		m.put("dish", dish(s));
 		m.put("clones", String.valueOf(clones));
 		m.put("seen", String.valueOf(Evidence.seen(clones, Director.flag(s, "horror.clones_seen"))));
@@ -437,8 +479,8 @@ public final class MysteryLogic implements ChapterLogic {
 		if (busy()) return;
 		int ev = Evidence.count(Director.flag(s, FLAG_EV));
 		if (ev < Evidence.COUNT) {
-			det.say("証拠はまだ " + ev + "/5 ですね。台の上の物を調べてください。", 120);
-			p.sendSystemMessage(Component.literal("探偵「証拠が足りません（" + ev + "/5）」"), true);
+			det.say("証拠はまだ " + ev + "/7 ですね。台の上の物を調べてください。", 120);
+			p.sendSystemMessage(Component.literal("探偵「証拠が足りません（" + ev + "/7）」"), true);
 			return;
 		}
 		ScreenGames.novel(s, "mystery_detective", extras(s), result -> {
@@ -478,7 +520,7 @@ public final class MysteryLogic implements ChapterLogic {
 			ServerLevel lv = Stage.level(s);
 			int mask = Director.flag(s, FLAG_EV);
 			if (lv != null) {
-				for (int n = 1; n <= Evidence.COUNT; n++) {
+				for (int n = 1; n <= PROP_COUNT; n++) {
 					if ((mask & (1 << (n - 1))) != 0) continue;
 					Vec3 p = evidencePos(s, n);
 					lv.sendParticles(ParticleTypes.END_ROD, p.x, surfaceY(lv, p) + 0.9, p.z, 1, 0.15, 0.2, 0.15, 0.01);
@@ -515,8 +557,16 @@ public final class MysteryLogic implements ChapterLogic {
 	}
 
 	private static void onCourtResult(MinecraftServer s, String result) {
-		if (result == null || result.equals("solved") || result.equals("skip")) {
-			escape(s);
+		if (result == null || result.startsWith("solved") || result.equals("skip")) {
+			int life = 5;
+			int li = result == null ? -1 : result.indexOf("life=");
+			if (li >= 0) {
+				try {
+					life = Integer.parseInt(result.substring(li + 5).trim());
+				} catch (NumberFormatException ignored) {
+				}
+			}
+			startPick(s, life);
 			return;
 		}
 		if (result.startsWith("over")) {
@@ -535,7 +585,103 @@ public final class MysteryLogic implements ChapterLogic {
 			});
 			return;
 		}
-		escape(s);
+		startPick(s, 5);
+	}
+
+	// ------------------------------------------------------------------ 犯人の指名（マイクラの画面）
+
+	private static void startPick(MinecraftServer s, int life) {
+		phase = 4;
+		pickLife = life <= 0 ? 5 : Math.min(5, life);
+		lastPickAt = 0;
+		Director.objective(s, "針を持った分身を、右クリックで指名しよう");
+		ActorEntity n = needleClone(s);
+		if (n != null) n.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_NUGGET));
+		syncHud(s);
+		Director.telop(s, "事件の犯人を指名してください。", "後ろの分身の中から、針を持った 1 体を右クリック", 0xFFC83C, 120);
+		say(s, "分身たちは、あなたの後ろにいます。針を持った 1 体を見つけてください。", 160);
+	}
+
+	private static ActorEntity needleClone(MinecraftServer s) {
+		List<ActorEntity> l = Actors.find(s, "mystery.clone_needle");
+		if (!l.isEmpty()) return l.get(0);
+		ServerLevel lv = Stage.level(s);
+		Stage.Point cp = Stage.point("mansion.clones");
+		ActorEntity a = Actors.spawn(lv, formation(cp, 0), cp.yaw(), repSkin(s), null, "mystery.clone_needle");
+		if (a != null) {
+			a.setActorScale(0.45);
+			a.setOwner(repId(s));
+		}
+		return a;
+	}
+
+	private static long lastPickAt = 0;
+
+	private static void tickPick(MinecraftServer s, long now) {
+		ServerPlayer rep = Director.rep(s);
+		if (rep == null) return;
+		if (now % 3 != 0) return;
+		double yaw = Math.toRadians(rep.getYRot());
+		Vec3 behind = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
+		Vec3 right = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
+		List<ActorEntity> all = new ArrayList<>(Actors.find(s, "mystery.clone"));
+		for (int i = 0; i < all.size(); i++) {
+			ActorEntity a = all.get(i);
+			int col = i % 6, row = i / 6;
+			Vec3 t = rep.position().add(behind.scale(1.6 + row * 0.7)).add(right.scale((col - 2.5) * 0.7));
+			double d2 = a.position().distanceToSqr(t);
+			if (d2 > 100) {
+				a.snapTo(t.x, t.y, t.z, rep.getYRot(), 0f);
+				a.getNavigation().stop();
+			} else if (d2 > 0.4) {
+				a.getNavigation().moveTo(t.x, t.y, t.z, 1.5);
+			}
+		}
+	}
+
+	private static void pickClick(MinecraftServer s, ServerPlayer p, ActorEntity actor) {
+		long now = Director.chapterTicks();
+		if (now - lastPickAt < 8) return;
+		lastPickAt = now;
+		String tag = actor.tag();
+		if (tag.equals("mystery.detective")) {
+			actor.say("針を持った分身を、右クリックで指名してください。", 100);
+			return;
+		}
+		if (tag.equals("mystery.clone_needle")) {
+			pickSuccess(s, actor);
+			return;
+		}
+		pickLife--;
+		actor.say(tag.startsWith("mystery.clone") ? "ちがうよ！" : "わたしは犯人ではありません！", 40);
+		ServerLevel lv = Stage.level(s);
+		if (lv != null) lv.playSound(null, actor.getX(), actor.getY(), actor.getZ(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0f, 1.0f);
+		if (pickLife <= 0) {
+			pickLife = 5;
+			Director.telop(s, "ライフがなくなった…", "もう一度、指名しよう", 0xFF6060, 60);
+		} else {
+			p.sendSystemMessage(Component.literal("はずれ！　ライフ " + pickLife), true);
+		}
+		syncHud(s);
+	}
+
+	private static void pickSuccess(MinecraftServer s, ActorEntity needle) {
+		phase = 5;
+		needle.setTag("mystery.chibi");
+		chibiId = needle.getUUID();
+		needle.say("…！", 60);
+		Director.objective(s, "");
+		syncHud(s);
+		Director.telop(s, "犯人は、おまえだ！", "針を持っていた分身", 0xFFFF5A, 70);
+		ServerLevel lv = Stage.level(s);
+		if (lv != null) {
+			lv.playSound(null, needle.getX(), needle.getY(), needle.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 1.0f, 0.8f);
+			lv.sendParticles(ParticleTypes.END_ROD, needle.getX(), needle.getY() + 0.5, needle.getZ(), 20, 0.3, 0.4, 0.3, 0.05);
+		}
+		later(110, () -> {
+			if (phase != 5) return;
+			ScreenGames.novel(s, "mystery_chibi", extras(s), result -> escape(s));
+		});
 	}
 
 	// ------------------------------------------------------------------ 真犯人の逃走
@@ -602,7 +748,7 @@ public final class MysteryLogic implements ChapterLogic {
 	// ------------------------------------------------------------------ HUD の同期
 
 	private static String hudArgs(MinecraftServer s) {
-		return "ev=" + Director.flag(s, FLAG_EV) + ";talk=" + Director.flag(s, FLAG_TALK);
+		return "ev=" + Director.flag(s, FLAG_EV) + ";talk=" + Director.flag(s, FLAG_TALK) + ";life=" + (phase == 4 ? pickLife : 0);
 	}
 
 	private static void syncHud(MinecraftServer s) {

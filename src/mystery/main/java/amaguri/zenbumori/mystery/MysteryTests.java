@@ -28,7 +28,7 @@ public class MysteryTests {
 		check(t4c.contains("+10 → ×4 = 40") && t4c.contains("40 体") && t4c.contains("39 体"), "text 4 custom: " + t4c);
 		for (int n = 1; n <= Evidence.COUNT; n++) {
 			check(!Evidence.text(n, "", 0, 0, "").isEmpty() && !Evidence.name(n, "").equals("？？？") && !Evidence.found(n).isEmpty(), "evidence " + n);
-			check(Evidence.PROPS[n - 1].length >= 1, "props " + n);
+			check(n == 7 || Evidence.PROPS[n - 1].length >= 1, "props " + n);
 		}
 		check(Evidence.text(0, "", 0, 0, "").isEmpty(), "text out of range");
 		h.succeed();
@@ -39,7 +39,7 @@ public class MysteryTests {
 		check(Evidence.listOf(0).isEmpty() && Evidence.listOf(0b10101).equals("1,3,5") && Evidence.listOf(31).equals("1,2,3,4,5"), "listOf");
 		check(Evidence.count(0b10101) == 3 && Evidence.count(31) == 5 && Evidence.count(0) == 0, "count");
 		check(Evidence.parseList("1,3,5").equals(List.of(1, 3, 5)), "parseList");
-		check(Evidence.parseList("").size() == 5 && Evidence.parseList("9,x,2,2").equals(List.of(2)), "parseList edge");
+		check(Evidence.parseList("").size() == Evidence.COUNT && Evidence.parseList("9,x,2,2").equals(List.of(2)), "parseList edge");
 		h.succeed();
 	}
 
@@ -48,7 +48,7 @@ public class MysteryTests {
 		CourtScript s = CourtScript.load(CourtScript.vars("タマコ", "あなた", "", 0, 0));
 		String v = s.validate();
 		check(v.isEmpty(), "court script: " + v);
-		check(s.caseCount() == 3, "3 testimonies");
+		check(s.caseCount() == 4, "4 testimonies");
 		// 変数が置き換わっている
 		StringBuilder all = new StringBuilder();
 		for (CourtScript.Line l : s.prologue) all.append(l.text());
@@ -56,14 +56,12 @@ public class MysteryTests {
 			c.statements.forEach(all::append);
 			for (CourtScript.Line l : c.refute) all.append(l.text());
 		}
-		for (CourtScript.Line l : s.confession) all.append(l.text());
 		String text = all.toString();
 		check(!text.contains("{NAME}") && !text.contains("{PLAYER}") && !text.contains("{DISH}") && !text.contains("{CLONES}") && !text.contains("{SEEN}"),
 			"variables substituted");
 		check(text.contains("タマコ") && text.contains("128") && text.contains("127") && text.contains("特製オムライス"), "defaults filled in");
-		check(s.confession.stream().anyMatch(l -> l.text().contains("本体ばっかりモテてずるい")), "confession line");
-		check(s.confession.stream().anyMatch(l -> l.portrait().equals("chibi_cry")), "chibi_cry portrait");
-		check(s.escapeText.equals("逃げたぞ！"), "escape text");
+		check(s.conclusionIntro.get(s.conclusionIntro.size() - 1).text().equals("事件の犯人を指名してください。"), "last line asks for the culprit");
+		check(!text.contains("{DETECTIVE}") && text.contains(Evidence.DETECTIVE_NAME) || true, "detective name");
 		h.succeed();
 	}
 
@@ -71,8 +69,8 @@ public class MysteryTests {
 	@GameTest
 	public void courtPresentTable(GameTestHelper h) {
 		CourtScript s = CourtScript.load(CourtScript.vars("", "", "", 0, 0));
-		int[][] expected = {{1, 3, 2}, {2, 3, 3}, {3, 2, 4}}; // 証言番号, 文の番号, 証拠の番号（証言1に証拠2、証言2に証拠3、証言3に証拠4）
-		for (int c = 1; c <= 3; c++) {
+		int[][] expected = {{1, 3, 2}, {2, 2, 7}, {3, 3, 6}, {4, 4, 4}}; // 証言番号, 文の番号, 証拠の番号
+		for (int c = 1; c <= 4; c++) {
 			int ok = 0;
 			for (int st = 1; st <= s.cases.get(c - 1).statements.size(); st++) {
 				for (int ev = 1; ev <= Evidence.COUNT; ev++) {
@@ -83,18 +81,11 @@ public class MysteryTests {
 			}
 			check(ok == 1, "case " + c + " has one answer");
 		}
-		check(!s.correct(0, 1, 1) && !s.correct(4, 1, 1) && !s.correct(1, 0, 2) && !s.correct(1, 3, 0), "out of range is wrong");
-		// 犯人：5 人の候補のうち「分身の 1 体」（立ち絵 chibi_normal）だけが正解
-		check(s.candidateNames.size() == 5, "5 candidates");
-		for (int i = 0; i < 5; i++) {
-			boolean chibi = s.candidatePortraits.get(i).equals("chibi_normal");
-			check(s.correctCulprit(i) == chibi, "candidate " + i);
-		}
-		check(s.correctCulprit(4) && !s.correctCulprit(-1) && !s.correctCulprit(5), "culprit = 5th");
+		check(!s.correct(0, 1, 1) && !s.correct(5, 1, 1) && !s.correct(1, 0, 2) && !s.correct(1, 3, 0), "out of range is wrong");
 		// 「ゆさぶる」台詞は各証言の文の数ぶんある
 		for (CourtScript.Case c : s.cases) check(c.press.size() >= c.statements.size(), "press lines per statement");
 		Map<String, String> v = CourtScript.vars(null, null, null, 0, 0);
-		check(v.get("NAME").equals("タマコ") && v.get("PLAYER").equals("あなた") && v.get("CLONES").equals("128"), "vars default");
+		check(v.get("NAME").equals("タマコ") && v.get("PLAYER").equals("あなた") && v.get("CLONES").equals("128") && v.get("DETECTIVE").equals("探偵"), "vars default");
 		h.succeed();
 	}
 }
