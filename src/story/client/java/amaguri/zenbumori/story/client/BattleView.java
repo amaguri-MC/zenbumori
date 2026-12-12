@@ -44,29 +44,20 @@ public final class BattleView implements GameView {
 		V.begin(g, w, h);
 		float t = sim.tickCount() + partial;
 		int ph = sim.phase();
-		if (ph == BattleSim.PH_JIGEN && sim.phaseTicks() >= 12) {
-			drawShatter(g, t);
+		if (ph == BattleSim.PH_JIGEN) {
+			drawShatter(g, font, t, partial);
 		} else {
 			float sx = 0, sy = 0;
 			if (sim.shake() > 0) {
 				sx = (float) Math.sin(t * 3.1) * 3f;
 				sy = (float) Math.cos(t * 2.3) * 2f;
 			}
-			if (ph == BattleSim.PH_JIGEN) {
-				float k = 1f - sim.phaseTicks() / 12f;
-				sx += (float) Math.sin(t * 5.0) * 6f * k + 2f;
-				sy += (float) Math.cos(t * 4.0) * 4f * k;
-			}
 			var pose = g.pose();
 			pose.pushMatrix();
 			pose.translate(sx, sy);
 			drawField(g, font, t, partial);
 			pose.popMatrix();
-			if (ph != BattleSim.PH_JIGEN) drawUi(g, font, t, partial);
-			if (ph == BattleSim.PH_JIGEN) {
-				float f = sim.phaseTicks() < 4 ? 1f : Math.max(0f, 1f - (sim.phaseTicks() - 4) / 8f);
-				if (f > 0) g.fill(0, 0, V.W, V.H, V.argb(f, 0xFFFFFF));
-			}
+			drawUi(g, font, t, partial);
 		}
 		if (sim.flash() > 0 && ph != BattleSim.PH_JIGEN) g.fill(0, 0, V.W, V.H, V.argb(sim.flash() / 10f * 0.6f, 0xFFFFFF));
 		// 登場の暗転フェード
@@ -287,51 +278,118 @@ public final class BattleView implements GameView {
 
 	// ---------- ジゲンシンカ：四角いピクセルに崩れて手前に飛び散る ----------
 
-	private void drawShatter(GuiGraphicsExtractor g, float t) {
-		float lt = (sim.phaseTicks() - 12) + (t - (float) Math.floor(t));
-		g.fill(0, 0, V.W, V.H, V.argb(1f, 0x000000));
-		// 奥の暗い虚空（だんだん紫に）
-		float v = Math.min(1f, lt / 36f);
-		g.fillGradient(0, 0, V.W, V.H, V.argb(1f, mix(0x000000, 0x1A0A38, v)), V.argb(1f, mix(0x000000, 0x40104A, v)));
-		Art.Tex scene = Art.get("battle/scene");
+	private void drawShatter(GuiGraphicsExtractor g, Font font, float t, float partial) {
+		float lt = sim.phaseTicks() + partial;
 		int cols = 20, rows = 12, ts = 24;
+		// 奥の虚空（暗い紫）
+		float v = Math.min(1f, lt / 80f);
+		g.fillGradient(0, 0, V.W, V.H, V.argb(1f, mix(0x05030A, 0x1A0A38, v)), V.argb(1f, mix(0x05030A, 0x4A1052, v)));
+		// 全体が手前に飛び散る段階：場そのものを拡大して回す
+		float burst = Math.max(0f, (lt - 105f) / 35f);
+		var pose = g.pose();
+		pose.pushMatrix();
+		if (burst > 0f) {
+			float k = 1f + burst * burst * 5f;
+			pose.translate(V.W / 2f, V.H * 0.42f);
+			pose.rotate(burst * burst * 0.25f);
+			pose.scale(k, k);
+			pose.translate(-V.W / 2f, -V.H * 0.42f);
+		}
+		// 止まった画面（動かさない：時刻は演出の始まりで固定）
+		float frozen = sim.tickCount() - sim.phaseTicks();
+		drawField(g, font, frozen, 0f);
+		drawUiFrozen(g, font);
+		// 端からはがれた所は虚空が見える
 		for (int ry = 0; ry < rows; ry++) {
 			for (int cx = 0; cx < cols; cx++) {
+				float tp = peelTime(cx, ry, cols, rows);
+				if (lt < tp) continue;
+				int h = Math.min(ts, V.H - ry * ts);
+				g.fill(cx * ts, ry * ts, cx * ts + ts, ry * ts + h, 0xFF0C0618);
+			}
+		}
+		pose.popMatrix();
+		// はがれたピクセルのかけら
+		for (int ry = 0; ry < rows; ry++) {
+			for (int cx = 0; cx < cols; cx++) {
+				float tp = peelTime(cx, ry, cols, rows);
+				float u = (lt - tp) / 40f;
+				if (u < 0f || u >= 1f) continue;
+				float r2 = hash(cx, ry, 2), r3 = hash(cx, ry, 3);
 				float tx = cx * ts + ts / 2f, ty = ry * ts + ts / 2f;
-				float dx = tx - V.W / 2f, dy = ty - V.H * 0.42f;
-				float dist = (float) Math.sqrt(dx * dx + dy * dy);
-				float r1 = hash(cx, ry, 1), r2 = hash(cx, ry, 2), r3 = hash(cx, ry, 3);
-				float delay = dist / 300f * 12f + r1 * 14f;
-				float u = (lt - delay) / (46f - delay * 0.4f);
-				u = Math.max(0f, Math.min(1f, u));
+				float dx = tx - V.W / 2f, dy = ty - V.H / 2f;
+				float len = (float) Math.sqrt(dx * dx + dy * dy) + 1f;
 				float e = u * u;
-				float ang = (float) Math.atan2(dy, dx) + (r2 - 0.5f) * 0.9f;
-				float spd = 120f + r3 * 300f;
-				// 崩れる前はその場で小刻みに震える
-				float jx = 0, jy = 0;
-				if (u == 0f && lt >= delay - 6) {
-					jx = (r2 - 0.5f) * 3f;
-					jy = (r3 - 0.5f) * 3f;
-				}
-				float ox = tx + jx + (float) Math.cos(ang) * spd * e * 2.2f;
-				float oy = ty + jy + (float) Math.sin(ang) * spd * e * 2.2f + e * 40f;
-				float sc = 1f + e * (2.5f + r1 * 4f);
-				float alpha = 1f - Math.max(0f, (u - 0.55f) / 0.45f);
-				if (alpha <= 0.01f) continue;
-				int sh = Math.min(ts, V.H - ry * ts);
-				var pose = g.pose();
+				float ox = tx + dx / len * 90f * e + (r2 - 0.5f) * 30f * e;
+				float oy = ty + dy / len * 60f * e + 140f * e * (0.4f + r3);
+				float sc = 1f + e * 1.6f;
+				float alpha = 1f - e;
+				int base = ty < 190 ? mix(0x78B4FF, 0xC4E4FF, ty / 190f) : 0x3C8A3C;
+				if (ty > 120 && ty < 190) base = mix(0xC4E4FF, 0x6EBE5A, (ty - 120) / 70f);
+				if (ty >= 190) base = 0xF8F4E4;
 				pose.pushMatrix();
 				pose.translate(ox, oy);
-				pose.rotate((r2 - 0.5f) * 3.2f * e);
+				pose.rotate((r2 - 0.5f) * 3.4f * e);
 				pose.scale(sc, sc);
-				int tint = V.argb(alpha, 0xFFFFFF);
-				if (scene != null) V.part(g, scene, -ts / 2, -ts / 2, ts, sh, cx * ts, ry * ts, ts, sh, tint);
-				else g.fill(-ts / 2, -ts / 2, ts / 2, ts / 2 - (ts - sh), V.argb(alpha, mix(0x78B4FF, 0xF8A0C0, r1)));
+				g.fill(-ts / 2, -ts / 2, ts / 2, ts / 2, V.argb(alpha, mix(base, 0x000000, 0.35f)));
+				g.fill(-ts / 2 + 2, -ts / 2 + 2, ts / 2 - 2, ts / 2 - 2, V.argb(alpha, base));
 				pose.popMatrix();
 			}
 		}
-		// 最後にまっくら（FPS へ）
-		if (lt > 40f) g.fill(0, 0, V.W, V.H, V.argb((lt - 40f) / 8f, 0x000000));
+		// 手前に飛び散る大きな四角（最後の段階）
+		if (burst > 0f) {
+			for (int i = 0; i < 90; i++) {
+				float r1 = hash(i, 7, 11), r2 = hash(i, 9, 12), r3 = hash(i, 5, 13);
+				float ang = r1 * 6.2832f;
+				float sp = 40f + r2 * 340f;
+				float e = burst * burst;
+				float ox = V.W / 2f + (float) Math.cos(ang) * sp * e * 1.6f;
+				float oy = V.H * 0.42f + (float) Math.sin(ang) * sp * e * 1.2f;
+				float sc = 0.6f + e * (2f + r3 * 9f);
+				float alpha = 1f - Math.max(0f, (burst - 0.55f) / 0.45f);
+				if (alpha <= 0.01f) continue;
+				int[] pal = {0x78B4FF, 0xF8A0C0, 0xB8E8D8, 0x8C5A38, 0xF8F4E4, 0xFF5090};
+				int c = pal[(int) (r3 * 5.99f)];
+				pose.pushMatrix();
+				pose.translate(ox, oy);
+				pose.rotate((r2 - 0.5f) * 5f * e);
+				pose.scale(sc, sc);
+				g.fill(-ts / 2, -ts / 2, ts / 2, ts / 2, V.argb(alpha, mix(c, 0x000000, 0.35f)));
+				g.fill(-ts / 2 + 2, -ts / 2 + 2, ts / 2 - 2, ts / 2 - 2, V.argb(alpha, c));
+				pose.popMatrix();
+			}
+		}
+		// 「ジゲンシンカ」の大文字が奥から迫る
+		if (lt >= 66f) {
+			float p = Math.min(1f, (lt - 66f) / 56f);
+			float sc = 0.5f + p * p * 9f;
+			float a = Math.min(1f, (lt - 66f) / 14f) * (1f - Math.max(0f, (lt - 122f) / 18f));
+			String s = "ジゲンシンカ";
+			float wpx = font.width(s) * sc;
+			float x = V.W / 2f - wpx / 2f;
+			float y = V.H * 0.42f - 4f * sc;
+			float sh = 1f + p * 5f;
+			V.textS(g, font, s, x - sh, y + sh, V.argb(a, 0xFF3CA0), sc);
+			V.textS(g, font, s, x + sh, y - sh, V.argb(a, 0x3CE0FF), sc);
+			V.textS(g, font, s, x, y, V.argb(a, 0xFFFFFF), sc);
+		}
+		// 最初の稲妻と、最後のまっくら（FPS へ）
+		if (lt < 8f) g.fill(0, 0, V.W, V.H, V.argb(1f - lt / 8f, 0xFFFFFF));
+		if (lt > 130f) g.fill(0, 0, V.W, V.H, V.argb((lt - 130f) / 10f, 0x000000));
+	}
+
+	/** 端ほど早くはがれ始める（30〜85 tick）。 */
+	private static float peelTime(int cx, int ry, int cols, int rows) {
+		float ex = Math.min(cx, cols - 1 - cx) / ((cols - 1) / 2f);
+		float ey = Math.min(ry, rows - 1 - ry) / ((rows - 1) / 2f);
+		float ef = Math.min(ex, ey);
+		return 30f + ef * 48f + hash(cx, ry, 1) * 7f;
+	}
+
+	/** 止まった画面のメッセージ窓（演出の間も残す）。 */
+	private void drawUiFrozen(GuiGraphicsExtractor g, Font font) {
+		win(g, 4, 194, 472, 72);
+		drawMessage(g, font, 0f, 22, 210, 436);
 	}
 
 	private static int mix(int a, int b, float t) {
