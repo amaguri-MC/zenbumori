@@ -14,7 +14,7 @@ import java.util.SplittableRandom;
 public final class IkuseiSim implements GameSim {
 	// ---- モード ----
 	public static final int M_START = 0, M_MENU = 1, M_MEAL = 2, M_RHYTHM = 3, M_RESULT = 4, M_PLAY = 5, M_BATH = 6,
-		M_SLEEP = 7, M_STATUS = 8, M_MSG = 9, M_FINAL = 10, M_DONE = 11;
+		M_SLEEP = 7, M_STATUS = 8, M_MSG = 9, M_FINAL = 10, M_DONE = 11, M_REVEAL = 12, M_TALK = 13;
 
 	// ---- 効果音の種類（view が afterTick で鳴らす） ----
 	public static final int S_MOVE = 1, S_OK = 2, S_BACK = 3, S_EVOLVE = 4, S_POOP = 5, S_HIT_PERFECT = 6, S_HIT_GOOD = 7,
@@ -83,8 +83,15 @@ public final class IkuseiSim implements GameSim {
 	// ---- ねる ----
 	public int sleepT;
 
-	// ---- 最終進化 ----
+	// ---- 最終進化（光る → 姿を見せる → 話しかけ → 液晶が割れる） ----
 	public int finalT;
+	public static final int REVEAL_TICKS = 80;
+	public static final int TALK_AUTO_TICKS = 1200;
+	/** 0 = なにか話したがっている / 1 = 選択 / 2 = いいえのあとの沈黙。 */
+	public int talkPhase;
+	public int talkSel;
+	public int talkT;
+	public int talkIdle;
 
 	// ---- 効果音 ----
 	public int sfxSeq;
@@ -181,6 +188,16 @@ public final class IkuseiSim implements GameSim {
 				msgT--;
 				if (msgT <= 0 || (modeT > 14 && In.has(pr, In.OK | In.BACK))) setMode(msgBack);
 			}
+			case M_REVEAL -> {
+				if (modeT >= REVEAL_TICKS) {
+					talkPhase = 0;
+					talkSel = 0;
+					talkT = 0;
+					talkIdle = 0;
+					setMode(M_TALK);
+				}
+			}
+			case M_TALK -> talk(pr);
 			case M_FINAL -> {
 				finalT++;
 				if (finalT >= FINAL_TICKS) {
@@ -195,7 +212,7 @@ public final class IkuseiSim implements GameSim {
 
 	/** 時間で進むもの（音ゲー中は止まる）。 */
 	private void world() {
-		if (mode == M_FINAL || mode == M_START) return;
+		if (mode == M_FINAL || mode == M_START || mode == M_REVEAL || mode == M_TALK) return;
 		boolean cooking = mode == M_RHYTHM || mode == M_RESULT;
 		// 進化（音ゲー中も時間は進む。最終進化だけは音ゲーが終わってから）
 		prog += IkuseiRules.rate100(bondT);
@@ -206,7 +223,7 @@ public final class IkuseiSim implements GameSim {
 			dish = IkuseiRules.SPECIAL_DISH;
 			finalT = 0;
 			sfx(S_FINAL);
-			setMode(M_FINAL);
+			setMode(M_REVEAL);
 			return;
 		}
 		if (ns > stage) {
@@ -548,6 +565,43 @@ public final class IkuseiSim implements GameSim {
 		}
 	}
 
+	// ---------------- 最終進化の話しかけ ----------------
+	private void talk(int pr) {
+		talkT++;
+		talkIdle++;
+		if (pr != 0) talkIdle = 0;
+		boolean auto = talkIdle >= TALK_AUTO_TICKS;
+		if (talkPhase == 0) {
+			if (talkT >= 70 || (talkT > 20 && In.has(pr, In.OK))) {
+				talkPhase = 1;
+				talkT = 0;
+			}
+		} else if (talkPhase == 1) {
+			if (In.has(pr, In.LEFT) || In.has(pr, In.RIGHT) || In.has(pr, In.UP) || In.has(pr, In.DOWN)) {
+				talkSel = 1 - talkSel;
+				sfx(S_MOVE);
+			}
+			if ((In.has(pr, In.OK) && talkT > 8) || auto) {
+				if (auto) talkSel = 0;
+				if (talkSel == 0) {
+					sfx(S_OK);
+					finalT = 0;
+					sfx(S_FINAL);
+					setMode(M_FINAL);
+				} else {
+					sfx(S_BACK);
+					talkPhase = 2;
+					talkT = 0;
+				}
+			}
+		} else if (talkT >= 70) {
+			talkPhase = 1;
+			talkT = 0;
+			talkSel = 0;
+			talkIdle = 0;
+		}
+	}
+
 	// ---------------- 結果 ----------------
 	@Override
 	public boolean finished() {
@@ -574,6 +628,7 @@ public final class IkuseiSim implements GameSim {
 		h = h * 31 + playWins;
 		h = h * 31 + bathCount;
 		h = h * 31 + rngAcc;
+		h = h * 31 + talkPhase * 5 + talkSel;
 		return h;
 	}
 }

@@ -103,6 +103,8 @@ public final class IkuseiView implements GameView {
 				l.textCentered(g, font, "ぐっすり…", Lcd.TOP + 31, Lcd.DARK, 0.85f);
 			}
 			case IkuseiSim.M_STATUS -> status(l, g, font);
+			case IkuseiSim.M_REVEAL -> reveal(l, g, font);
+			case IkuseiSim.M_TALK -> talk(l, g, font);
 			case IkuseiSim.M_FINAL -> finalScene(l, g, font);
 			default -> {
 			}
@@ -219,12 +221,66 @@ public final class IkuseiView implements GameView {
 		for (int i = 0; i < IkuseiRules.HEARTS; i++) l.small(g, i < n ? 10 : 11, dx + i * 7 + (i == 0 ? 0 : 0), dy, false);
 	}
 
-	/** 液晶が光って、ひびが入って、割れる（2 秒）。人の姿はここで初めて見える。 */
+	/** 大人の姿（少し動く・まばたき）。 */
+	private void adult(Lcd l, GuiGraphicsExtractor g, int dy0) {
+		int bob = (sim.t / 24) % 2;
+		int dy = Lcd.TOP - 1 + dy0 + bob;
+		l.spriteShadow(g, PET_BASE[4] + (sim.t / 12) % 2, 4, dy, false);
+		if (sim.t % 70 < 4) {
+			// まばたき（目の所を肌色にして細い線を引く）
+			l.rect(g, 4 + 11, dy + 9, 10, 4, Lcd.BG);
+			l.rect(g, 4 + 12, dy + 11, 2, 1, Lcd.DARK);
+			l.rect(g, 4 + 18, dy + 11, 2, 1, Lcd.DARK);
+		}
+	}
+
+	/** 最終進化の光 → 大人の姿が現れる。 */
+	private void reveal(Lcd l, GuiGraphicsExtractor g, Font font) {
+		int m = sim.modeT;
+		if (m < 26) {
+			int idx = PET_BASE[3] + (sim.t / 3) % 2;
+			l.sprite(g, idx, 4, Lcd.TOP + 1, false, false);
+			int a = Math.min(255, m * 12);
+			l.mat(g, 0, 0, Lcd.COLS, Lcd.MAT_ROWS, (a << 24) | 0xFFFFFF);
+		} else {
+			adult(l, g, 0);
+			int a = Math.max(0, 255 - (m - 26) * 8);
+			if (a > 0) l.mat(g, 0, 0, Lcd.COLS, Lcd.MAT_ROWS, (a << 24) | 0xFFFFFF);
+			if (m > 40 && m % 8 < 4) {
+				l.small(g, 12, 3, Lcd.TOP + 4, false);
+				l.small(g, 12, 29, Lcd.TOP + 9, false);
+			}
+		}
+	}
+
+	/** 「なにか はなしたがって…」→ はなす？ ▶はい いいえ。 */
+	private void talk(Lcd l, GuiGraphicsExtractor g, Font font) {
+		adult(l, g, -2);
+		int by = Lcd.TOP + 24;
+		l.box(g, 0, by, 40, 12);
+		if (sim.talkPhase == 0) {
+			String full = "なにか はなしたがって\nいるみたいだ…";
+			int n = Math.min(full.length(), sim.talkT / 2);
+			String[] ln = full.substring(0, n).split("\n", -1);
+			for (int i = 0; i < ln.length; i++) l.text(g, font, ln[i], 2, by + 2 + i * 4, Lcd.DARK, 0.8f);
+		} else if (sim.talkPhase == 2) {
+			l.text(g, font, "…じっと こちらを", 2, by + 2, Lcd.DARK, 0.8f);
+			l.text(g, font, "みている", 2, by + 6, Lcd.DARK, 0.8f);
+		} else {
+			l.text(g, font, "はなす？", 2, by + 2, Lcd.DARK, 0.8f);
+			int cx = sim.talkSel == 0 ? 3 : 20;
+			l.rect(g, cx, by + 6, 1, 3, Lcd.DARK);
+			l.rect(g, cx + 1, by + 7, 1, 1, Lcd.DARK);
+			l.text(g, font, "はい", 6, by + 6, Lcd.DARK, 0.8f);
+			l.text(g, font, "いいえ", 23, by + 6, Lcd.DARK, 0.8f);
+		}
+	}
+
+	/** 液晶が光って、ひびが入って、割れる（2 秒）。 */
 	private void finalScene(Lcd l, GuiGraphicsExtractor g, Font font) {
 		int f = sim.finalT;
-		int idx = f < 14 ? PET_BASE[3] + (sim.t / 3) % 2 : PET_BASE[4] + (sim.t / 10) % 2;
-		if (f < 10) l.spriteShadow(g, idx, 4, Lcd.TOP + 1, false);
-		else l.sprite(g, idx, 4, Lcd.TOP + 1, false, false);
+		int idx = PET_BASE[4] + (sim.t / 10) % 2;
+		l.spriteShadow(g, idx, 4, Lcd.TOP - 1, false);
 		// 光る（反転のちらつき）
 		if (f < 20) {
 			int a = f < 8 ? 0x50 : 0xA0;
