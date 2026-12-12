@@ -564,6 +564,7 @@ public final class FpsGame {
 		}
 		for (ServerPlayer p : players) playerTick(p, now);
 		if (now % 40 == 0) FpsPaint.flush(s);
+		if (now % 20 == 0) sweepStale(s);
 
 		switch (step) {
 			case JIGEN -> tickJigen(s, now);
@@ -808,6 +809,17 @@ public final class FpsGame {
 		bossHpF = bossMax;
 		bossHp = bossMax;
 		lastPhase = 1;
+	}
+
+	/**
+	 * セーブ→再開で、あとから読み込まれた古い fps.boss・分身を消す。
+	 * 今のボス（boss）と今の分身（CLONES）以外の fps. の実体は全部ゴミ。
+	 */
+	private static void sweepStale(MinecraftServer s) {
+		for (ActorEntity a : Actors.find(s, "fps.")) {
+			if (a == boss || CLONES.contains(a)) continue;
+			a.discard();
+		}
 	}
 
 	private static ActorEntity bossEntity() {
