@@ -152,7 +152,26 @@ public final class ShmupView implements GameView {
 			int a = (int) (60 + 40 * Math.sin(frame * 0.3));
 			g.fill(0, 0, FW, FH, (a << 24) | 0x600010);
 		}
-		// 敵の文字
+		// スタッフロール（映画のように中央を下から上へ。撃てない・消えない）
+		for (int i = 0; i < sim.rollText.size(); i++) {
+			float y = FH + 10 + sim.rollOff.get(i) - (float) sim.rollY;
+			if (y < -20 || y > FH + 6) continue;
+			float fade = Math.min(1f, Math.min(y / 40f, (FH - y) / 40f));
+			int a = Math.max(0, Math.min(255, (int) (fade * 255)));
+			boolean head = sim.rollHead.get(i);
+			String txt = sim.rollText.get(i);
+			float sc = head ? 1.2f : 1.8f;
+			if (head) {
+				Draw.centered(g, font, txt, FW / 2f, y, (a << 24) | 0xFFD070, sc);
+				int hw = (int) (font.width(txt) * sc / 2) + 6;
+				g.fill(FW / 2 - hw, (int) y + 11, FW / 2 + hw, (int) y + 12, (a / 2 << 24) | 0xFFD070);
+			} else {
+				Draw.centered(g, font, txt, FW / 2f, y, (a << 24) | 0xFFFFFF, sc);
+			}
+		}
+		// 別の敵（呪いのかけら・目玉）
+		for (ShmupSim.Enemy en : sim.enemies) if (en.hp > 0) drawEnemy(g, en);
+		// ボスの文字
 		for (ShmupSim.Line ln : sim.lines) {
 			for (ShmupSim.Ch c : ln.chars) {
 				if (!c.alive) continue;
@@ -247,6 +266,42 @@ public final class ShmupView implements GameView {
 			for (int[] o : new int[][] {{-2, 0}, {2, 0}, {0, -2}, {0, 2}}) Draw.centered(g, font, "THE END", FW / 2f + o[0], 104 + o[1], 0xFF602000, sc);
 			Draw.centered(g, font, "THE END", FW / 2f, 104, 0xFFFFE060, sc);
 			if (sim.endT > 40) Draw.centered(g, font, "SCORE  " + sim.score, FW / 2f, 160, 0xFFFFFFFF, 1.5f);
+		}
+	}
+
+	private static final String[] SHARD = {
+		"....X....", "...XXX...", "..XXXXX..", "..XXHXX..", ".XXXHXXX.", ".XXXXXXX.", "..XXXXX..", "..XXXXX..", "...XXX...", "....X...."};
+
+	private void drawEnemy(GuiGraphicsExtractor g, ShmupSim.Enemy en) {
+		int cx = (int) Math.round(en.x), cy = (int) Math.round(en.y);
+		boolean fl = en.flash > 0;
+		if (en.kind == 0) {
+			int u = 2, x0 = cx - 9, y0 = cy - 10;
+			int fill = fl ? 0xFFFFFFFF : 0xFFA060F0, hi = fl ? 0xFFFFFFFF : 0xFFE0C0FF, edge = 0xFF40186A;
+			for (int pass = 0; pass < 2; pass++) {
+				for (int r = 0; r < SHARD.length; r++) {
+					for (int c = 0; c < 9; c++) {
+						char ch = SHARD[r].charAt(c);
+						if (ch == '.') continue;
+						int x = x0 + c * u, y = y0 + r * u;
+						if (pass == 0) g.fill(x - 1, y - 1, x + u + 1, y + u + 1, edge);
+						else g.fill(x, y, x + u, y + u, ch == 'H' ? hi : fill);
+					}
+				}
+			}
+			g.fill(cx - 2, cy - 1, cx + 2, cy + 1, 0xFFFF4060);
+		} else {
+			int rr = 12;
+			for (int dy = -rr; dy <= rr; dy++) {
+				int hw = (int) Math.sqrt(rr * rr - dy * dy);
+				g.fill(cx - hw - 1, cy + dy, cx + hw + 1, cy + dy + 1, 0xFF501020);
+				g.fill(cx - hw, cy + dy, cx + hw, cy + dy + 1, fl ? 0xFFFFFFFF : 0xFFF8F0F0);
+			}
+			int ix = (int) Math.max(-5, Math.min(5, (sim.px - en.x) / 12));
+			g.fill(cx + ix - 5, cy - 5, cx + ix + 5, cy + 5, 0xFFE02050);
+			g.fill(cx + ix - 2, cy - 2, cx + ix + 2, cy + 2, 0xFF200010);
+			g.fill(cx - 10, cy - 2, cx - 6, cy - 1, 0xFFE08090);
+			g.fill(cx + 7, cy + 3, cx + 10, cy + 4, 0xFFE08090);
 		}
 	}
 
@@ -367,8 +422,8 @@ public final class ShmupView implements GameView {
 		Draw.text(g, font, "TIME", 4, 12, 0xFFFFD070, 1f);
 		int remain = Math.max(0, (ShmupSim.BOSS_LIMIT - sim.t) / 20);
 		Draw.text(g, font, String.format("%d:%02d", remain / 60, remain % 60), 4, 24, 0xFFFFFFFF, 1.6f);
-		Draw.text(g, font, "BREAK", 4, 52, 0xFFFFD070, 1f);
-		Draw.text(g, font, sim.kills + " 文字", 4, 64, 0xFFFFFFFF, 1.2f);
+		Draw.text(g, font, "撃破", 4, 52, 0xFFFFD070, 1f);
+		Draw.text(g, font, sim.kills + " たい", 4, 64, 0xFFFFFFFF, 1.2f);
 		// 進み具合
 		float prog = Math.min(1f, sim.t / (float) ShmupSim.BOSS_LIMIT);
 		g.fill(4, 90, 12, 200, 0xFF302048);

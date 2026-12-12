@@ -43,6 +43,12 @@ public final class ShmupSim implements GameSim {
 		public int total;
 	}
 
+	/** 文字のまわりに出る別の敵。kind 0=呪いのかけら（小）、1=目玉（中）。 */
+	public static final class Enemy {
+		public double x, y, vx, vy, baseX;
+		public int kind, hp, maxHp, fireT, age, flash;
+	}
+
 	public static final class Bullet {
 		public double x, y, vx, vy;
 		public int kind, shape; // shape 0=丸 1=米粒 2=大玉
@@ -55,6 +61,13 @@ public final class ShmupSim implements GameSim {
 	}
 
 	public final List<Line> lines = new ArrayList<>();
+	public final List<Enemy> enemies = new ArrayList<>();
+	/** 流れるスタッフロール（見出しか名前）。rollOff は先頭からの縦位置、rollY は流れた量。 */
+	public final List<String> rollText = new ArrayList<>();
+	public final List<Boolean> rollHead = new ArrayList<>();
+	public final List<Integer> rollOff = new ArrayList<>();
+	public double rollY;
+	public int rollLen;
 	public final List<Bullet> bullets = new ArrayList<>();
 	public final List<Shot> shots = new ArrayList<>();
 	public double px = FW / 2.0, py = FH - 40;
@@ -91,38 +104,39 @@ public final class ShmupSim implements GameSim {
 		heroine = GameArgs.s(args, "name", "たまご");
 		player = GameArgs.s(args, "player", "あなた");
 		script = buildScript(heroine, player);
+		int off = 0;
+		for (String line : script) {
+			boolean head = line.startsWith("#");
+			if (head && off > 0) off += 14;
+			rollText.add(head ? line.substring(1) : line);
+			rollHead.add(head);
+			rollOff.add(off);
+			off += head ? 20 : 17;
+		}
+		rollLen = off;
 	}
 
-	/** 流れる文字。{NAME}・{PLAYER} は引数から。 */
+	/** スタッフロールの内容。先頭が "#" なら見出し。Claude の名前は入れない（人ではなくツール）。 */
 	public static List<String> buildScript(String name, String player) {
 		List<String> l = new ArrayList<>();
-		l.add("STAFF ROLL");
-		l.add("企画　amaguri");
-		l.add("司令塔　Claude");
-		l.add("牧場　Claude");
-		l.add("育成と料理　Claude");
-		l.add("告白とバトル　Claude");
-		l.add("ジゲンシンカ　Claude");
-		l.add("呪いの館　Claude");
-		l.add("擬態かくれんぼ　Claude");
-		l.add("推理と法廷　Claude");
-		l.add("逃走レース　Claude");
-		l.add("格闘と弾幕　Claude");
-		l.add("マップ　Claude");
-		l.add("立ち絵とスキン　Claude");
-		l.add("登場人物の描画　Claude");
-		l.add("ヒロイン　" + clip(name, 6));
-		l.add("主人公　" + clip(player, 8));
-		l.add("出荷係　ノーリ");
-		l.add("行商人　ガラン");
-		l.add("探偵　シャロン");
-		l.add("助手　ワトソン");
-		l.add("友情出演　チビ");
-		l.add("背景素材");
+		l.add("#企画・制作");
+		l.add("amaguri");
+		l.add("#背景素材");
 		l.add("七三ゆきのアトリエ");
 		l.add("背景素材屋さんみにくる");
 		l.add("みんちりえ");
-		l.add("あそんでくれて");
+		l.add("#立ち絵素材");
+		l.add("#ヒロイン");
+		l.add(clip(name, 10));
+		l.add("#主人公");
+		l.add(clip(player, 12));
+		l.add("#出演");
+		l.add("ノーリ");
+		l.add("ガラン");
+		l.add("シャロン");
+		l.add("ワトソン");
+		l.add("チビ");
+		l.add("#あそんでくれて");
 		l.add("ありがとう！");
 		return l;
 	}
@@ -172,37 +186,27 @@ public final class ShmupSim implements GameSim {
 		return ch.charAt(0) < 128 ? 9 : 14;
 	}
 
-	private void spawnLine(String text) {
-		Line ln = new Line();
-		int idx = lines.size();
-		ln.pattern = idx % 5;
-		ln.y = -14;
-		ln.vy = 0.46;
-		ln.startT = t;
-		ln.fireT = 90 + rng.nextInt(30);
-		int total = 0;
-		for (int i = 0; i < text.length(); i++) total += cellW(text.substring(i, i + 1));
-		double ox = -total / 2.0;
-		int col = PALETTE[idx % PALETTE.length];
-		for (int i = 0; i < text.length(); i++) {
-			String c = text.substring(i, i + 1);
-			int cw = cellW(c);
-			Ch ch = new Ch();
-			ch.s = c;
-			ch.cell = cw;
-			ch.ox = ox + cw / 2.0;
-			ox += cw;
-			ch.hp = ch.maxHp = c.equals("　") || c.equals(" ") ? 0 : 2;
-			ch.alive = ch.hp > 0;
-			ch.line = idx;
-			ch.color = col;
-			ln.chars.add(ch);
-			if (ch.alive) ln.total++;
+	private void spawnEnemy(int kind, double x, double y) {
+		Enemy e = new Enemy();
+		e.kind = kind;
+		e.x = x;
+		e.baseX = x;
+		e.y = y;
+		e.vy = kind == 0 ? 0.9 : 0.5;
+		e.hp = e.maxHp = kind == 0 ? 2 : 9;
+		e.fireT = 30 + rng.nextInt(40);
+		enemies.add(e);
+	}
+
+	private void spawnWaves() {
+		// 呪いのかけら：数体ずつ左右から降りてくる
+		if (t >= 100 && t < BOSS_START - 200 && t % 90 == 0) {
+			int n = 3 + (t / 90) % 3;
+			double x0 = 24 + rng.nextInt(FW - 48 - n * 18);
+			for (int i = 0; i < n; i++) spawnEnemy(0, x0 + i * 18, -10 - i * 10);
 		}
-		double half = total / 2.0 + 6;
-		ln.x = half + rng.nextInt((int) Math.max(1, FW - 2 * half));
-		ln.vx = (idx % 2 == 0 ? 0.22 : -0.22);
-		lines.add(ln);
+		// 目玉：ときどき
+		if (t >= 400 && t < BOSS_START - 300 && t % 380 == 0) spawnEnemy(1, 40 + rng.nextInt(FW - 80), -14);
 	}
 
 	@Override
@@ -241,7 +245,7 @@ public final class ShmupSim implements GameSim {
 			bombT = 40;
 			inv = Math.max(inv, 70);
 			bullets.clear();
-			for (Line ln : lines) for (Ch c : ln.chars) if (c.alive && c.y > -10 && !c.boss) damage(ln, c, 2, false);
+			for (Enemy en : enemies) if (en.hp > 0) hurtEnemy(en, 4, false);
 			for (Line ln : lines) for (Ch c : ln.chars) if (c.alive && c.boss) damage(ln, c, 6, false);
 			ev(EV_BOMB, px, py, null, 0, 0);
 		}
@@ -259,14 +263,13 @@ public final class ShmupSim implements GameSim {
 			fireShots();
 		}
 		// 出現
-		while (spawnIdx < script.size() && t >= 80 + spawnIdx * 115) {
-			spawnLine(script.get(spawnIdx));
-			spawnIdx++;
-			if (spawnIdx == 1) {
-				banner = "STAFF ROLL";
-				bannerT = 60;
-			}
+		if (t == 10) {
+			banner = "STAFF ROLL";
+			bannerT = 60;
 		}
+		if (t > 30 && bossState < 3) rollY += 0.27;
+		if (bossState < 1) spawnWaves();
+		stepEnemies();
 		if (t == BOSS_START) {
 			bossState = 1;
 			spawnBoss();
@@ -274,7 +277,6 @@ public final class ShmupSim implements GameSim {
 			bannerT = 80;
 			ev(EV_BOSS, FW / 2.0, 40, null, 0, 0);
 		}
-		// 敵（行）
 		for (Line ln : lines) stepLine(ln);
 		stepShots();
 		stepBullets();
@@ -299,7 +301,7 @@ public final class ShmupSim implements GameSim {
 			if (endT >= END_WAIT) finished = true;
 		}
 		// 死んだ行を片付ける
-		lines.removeIf(l -> !l.boss && l.y > FH + 30);
+		enemies.removeIf(en -> en.hp <= 0 || en.y > FH + 24);
 		mix = mix * 3 + score;
 	}
 
@@ -526,6 +528,19 @@ public final class ShmupSim implements GameSim {
 		// 命中
 		for (Shot s : new ArrayList<>(shots)) {
 			boolean used = false;
+			for (Enemy en : enemies) {
+				if (en.hp <= 0 || en.y < -4) continue;
+				double hw = en.kind == 0 ? 8 : 12, hh = en.kind == 0 ? 8 : 12;
+				if (Math.abs(s.x - en.x) < hw && Math.abs(s.y - en.y) < hh) {
+					hurtEnemy(en, 1, true);
+					used = true;
+					break;
+				}
+			}
+			if (used) {
+				shots.remove(s);
+				continue;
+			}
 			for (Line ln : lines) {
 				for (Ch c : ln.chars) {
 					if (!c.alive) continue;
@@ -540,6 +555,47 @@ public final class ShmupSim implements GameSim {
 			}
 			if (used) shots.remove(s);
 		}
+	}
+
+	private void stepEnemies() {
+		for (Enemy en : enemies) {
+			if (en.hp <= 0) continue;
+			en.age++;
+			if (en.flash > 0) en.flash--;
+			en.y += en.vy;
+			en.x = en.baseX + tri(en.age + (int) en.baseX, en.kind == 0 ? 90 : 160) * (en.kind == 0 ? 22 : 34);
+			if (en.y > 8 && en.y < FH - 90 && --en.fireT <= 0) {
+				if (en.kind == 0) {
+					aimed(en.x, en.y + 6, 1.35, 5, 0, 0);
+					en.fireT = 90 + rng.nextInt(40);
+				} else {
+					int off = rng.nextInt(2);
+					for (int k = off; k < 24; k += 3) bullet(en.x, en.y + 6, DIR[k][0] * 0.95, DIR[k][1] * 0.95, 4, 0);
+					aimed(en.x, en.y + 6, 1.5, 0, 2, 0);
+					en.fireT = 110 + rng.nextInt(30);
+				}
+			}
+		}
+	}
+
+	private void hurtEnemy(Enemy en, int amount, boolean byShot) {
+		en.hp -= amount;
+		en.flash = 3;
+		hits++;
+		if (en.hp > 0) {
+			if (byShot) {
+				score += 5;
+				if ((hits & 3) == 0) ev(EV_HIT, en.x, en.y, null, 0, 0);
+			}
+			return;
+		}
+		kills++;
+		combo = comboT > 0 ? combo + 1 : 1;
+		comboT = 24;
+		int mult = Math.min(5, 1 + combo / 4);
+		int pts = (en.kind == 0 ? 100 : 500) * mult;
+		score += pts;
+		ev(EV_BREAK, en.x, en.y, en.kind == 0 ? "呪" : "眼", en.kind == 0 ? 0xFFB070FF : 0xFFFF7090, pts);
 	}
 
 	private void damage(Line ln, Ch c, int amount, boolean byShot) {
