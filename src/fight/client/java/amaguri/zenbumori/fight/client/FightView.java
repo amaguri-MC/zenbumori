@@ -27,6 +27,7 @@ public final class FightView implements GameView {
 	private int frame;
 
 	public FightView(FightSim sim) {
+		amaguri.zenbumori.farm.client.HintBar.reset();
 		this.sim = sim;
 		UUID u;
 		try {
@@ -52,6 +53,7 @@ public final class FightView implements GameView {
 
 	@Override
 	public void afterTick() {
+		hints();
 		for (int i = 0; i < sim.evN; i++) {
 			switch (sim.ev[i]) {
 				case FightSim.EV_HIT -> Sfx.play("minecraft:entity.player.attack.strong", 1.1f);
@@ -99,12 +101,32 @@ public final class FightView implements GameView {
 
 	// ---------------------------------------------------------------- 描画
 
+	private void hints() {
+		if (sim.gate.open) return;
+		for (int i = 0; i < sim.evN; i++) {
+			switch (sim.ev[i]) {
+				case FightSim.EV_GUARD -> amaguri.zenbumori.farm.client.HintBar.offer("fight.guard", "ガード成功！ 相手と反対の方向に入れている間、立ち攻撃を防げる（しゃがみには↓も）");
+				case FightSim.EV_THROW -> amaguri.zenbumori.farm.client.HintBar.offer("fight.throw", "つかみ（C）：ガードをくずせる。近づいて C を押そう");
+				case FightSim.EV_FIRE -> amaguri.zenbumori.farm.client.HintBar.offer("fight.fire", "ブンシンケン（↓↘→+Z / V）：離れた相手に飛んでいく必殺技");
+				case FightSim.EV_UPPER -> amaguri.zenbumori.farm.client.HintBar.offer("fight.upper", "ブンシンアッパー（→↓↘+Z / V+↓）：ジャンプしてくる相手への切り返し");
+				case FightSim.EV_COMBO -> amaguri.zenbumori.farm.client.HintBar.offer("fight.combo", "コンボ！ 攻撃を連続で当てるほど、与えるダメージが増える");
+				case FightSim.EV_HURT -> amaguri.zenbumori.farm.client.HintBar.offer("fight.hurt", "攻撃を受けた！ 体力ゲージが 0 になるとラウンドを落とす。ガードを使おう");
+				case FightSim.EV_TIMEUP -> amaguri.zenbumori.farm.client.HintBar.offer("fight.timeup", "時間切れ：体力が多いほうがラウンドを取る");
+				case FightSim.EV_KO -> amaguri.zenbumori.farm.client.HintBar.offer("fight.ko", "K.O.！ 2 ラウンド先に取ったほうの勝ち");
+				default -> {}
+			}
+		}
+		if (sim.p.st == FightSim.S_KD) amaguri.zenbumori.farm.client.HintBar.offer("fight.down", "ダウン：倒れている間は動けない。起き上がったらガードで立て直そう");
+		if (sim.p.st == FightSim.S_BLOCK || sim.p.st == FightSim.S_CBLOCK) amaguri.zenbumori.farm.client.HintBar.offer("fight.guard2", "ガード中：後ろに入れ続ける間は防げるが、つかみには弱い");
+	}
+
 	@Override
 	public void render(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
 		renderGame(g, font, w, h, partial);
 		if (sim.gate.open) {
 			amaguri.zenbumori.farm.client.HelpCard.render(g, font, w, h, amaguri.zenbumori.farm.client.HelpPages.of("fight", null), sim.gate.shortMode, sim.gate.t);
 		} else {
+			amaguri.zenbumori.farm.client.HintBar.draw(g, font, w, h * 54 / 270);
 			amaguri.zenbumori.farm.client.HelpCard.objective(g, font, w, h * 40 / 270, "もくてき：巨大チビを倒せ！　2ラウンド先取（あなた " + sim.wins[0] + " - " + sim.wins[1] + " チビ）");
 		}
 	}
