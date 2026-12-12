@@ -13,7 +13,7 @@ public class DriverModel extends Model<KartRenderState> {
 
 	public DriverModel() {
 		super(LayerDefinition.create(HumanoidModel.createMesh(CubeDeformation.NONE, 0.0F), 64, 64).bakeRoot(),
-			id -> RenderTypes.entityCutoutNoCull(id));
+			id -> RenderTypes.entityCutout(id));
 		head = root.getChild("head");
 		rightArm = root.getChild("right_arm");
 		leftArm = root.getChild("left_arm");
