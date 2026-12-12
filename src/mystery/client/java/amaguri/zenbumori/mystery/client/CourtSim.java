@@ -347,9 +347,6 @@ public final class CourtSim implements GameSim {
 				}
 			}
 			case P_PICK -> tickPick(pressed);
-			case P_THROW -> {
-				if (timer >= THROW_TICKS) resolvePresent(pendingEv);
-			}
 			case P_BEAT -> {
 				if (timer >= BEAT_TICKS) startConclusion(true);
 			}
@@ -482,13 +479,6 @@ public final class CourtSim implements GameSim {
 
 	/** 証拠をつきつける（今の証言に）。 */
 	private void present(int ev) {
-		pendingEv = ev;
-		phase = P_THROW;
-		timer = 0;
-		sfx |= SFX_PRESS;
-	}
-
-	private void resolvePresent(int ev) {
 		variant = rng.nextInt(1000);
 		if (script.correct(caseNo, stmt + 1, ev)) {
 			phase = P_CUTIN;

@@ -106,7 +106,6 @@ public final class CourtView implements GameView {
 		if (ph == CourtSim.P_BAND) drawBand(g, font, tt);
 		if (ph == CourtSim.P_FILE) drawFile(g, font, tt);
 		if (ph == CourtSim.P_PRESS_FX) drawPressFx(g, font, tt);
-		if (ph == CourtSim.P_THROW) drawThrow(g, font, tt);
 		if (ph == CourtSim.P_MISS) drawMiss(g, font, tt);
 		pose.popMatrix();
 
@@ -224,7 +223,7 @@ public final class CourtView implements GameView {
 
 	private void drawHelp(GuiGraphicsExtractor g, Font font) {
 		String t = switch (sim.phase) {
-			case CourtSim.P_TESTIMONY -> "◀ ▶ : 証言をめくる    X : 待った！（ゆさぶる）    C / Z長押し : つきつける";
+			case CourtSim.P_TESTIMONY -> "◀ ▶ : 証言をめくる    X : ゆさぶる    C / Z長押し : つきつける";
 			case CourtSim.P_PICK -> "◀ ▶ : 犯人をえらぶ    Z : 指名する";
 			case CourtSim.P_DIALOGUE -> "Z : すすむ";
 			default -> "";
@@ -378,24 +377,7 @@ public final class CourtView implements GameView {
 		Art.Tex b = Art.get("mystery/burst");
 		if (b != null) img(g, b, -110, -52, 220, 104, a | 0xFFFFFF);
 		else g.fill(-100, -26, 100, 26, a | 0xFFFFFF);
-		Draw.centered(g, font, "待った！", 0, -12, a | 0x2B5FD9, 2.6f);
-		pose.popMatrix();
-	}
-
-	private void drawThrow(GuiGraphicsExtractor g, Font font, float tt) {
-		int tm = sim.timer;
-		float p = easeOutBack(Math.min(1f, tm / 8f));
-		g.fill(0, 0, W, H, 0x70000000);
-		var pose = g.pose();
-		pose.pushMatrix();
-		pose.translate(240, 110);
-		pose.scale(p, p);
-		Art.Tex t = Art.get("mystery/ev_" + sim.pendingEv);
-		g.fill(-40, -40, 40, 40, GOLD);
-		g.fill(-38, -38, 38, 38, 0xFF161C48);
-		if (t != null) img(g, t, -32, -32, 64, 64, WHITE);
-		else Draw.centered(g, font, String.valueOf(sim.pendingEv), 0, -10, WHITE, 3f);
-		outlined(g, font, "くらえ！", 0, 46, 0xFFFFE05A, 0xFF2A1E4A, 2.6f);
+		Draw.centered(g, font, "ゆさぶる！", 0, -12, a | 0x2B5FD9, 2.6f);
 		pose.popMatrix();
 	}
 
@@ -442,7 +424,7 @@ public final class CourtView implements GameView {
 		Art.Tex b = Art.get("mystery/burst");
 		if (b != null) img(g, b, -190, -95, 380, 190, WHITE);
 		else g.fill(-170, -60, 170, 60, WHITE);
-		String txt = sim.cutKind == 1 ? "犯人は、キミだ！" : "異議あり！";
+		String txt = sim.cutKind == 1 ? "犯人は、キミだ！" : "ちょっと待った！";
 		float sc = Math.min(3.6f, 280f / Math.max(1, font.width(txt)));
 		outlined(g, font, txt, 0, -sc * 4.5f, 0xFFD42834, 0xFF2A1E4A, sc);
 		pose.popMatrix();
