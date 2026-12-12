@@ -12,9 +12,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 final class Lcd {
 	static final int BW = 240, BH = 320;
-	static final int LCD_X = 45, LCD_Y = 44, LCD_W = 150, LCD_H = 195;
-	static final int[] BTN_X = {62, 120, 178};
-	static final int BTN_Y = 285;
+	/** 液晶 1 ドット = 本体の絵の 2.6px。窓は (40+2)×(52+2) ドット。 */
+	static final float DT = 2.6f;
+	static final float LCD_Y = 62f;
+	static final int[] BTN_X = {66, 120, 174};
+	static final int BTN_Y = 268;
 	static final int COLS = 40, ROWS = 52, TOP = 8, MAT_ROWS = 36;
 
 	static final int BG = 0xFFA8B878;
@@ -25,18 +27,20 @@ final class Lcd {
 	final int bx, by, bw, bh, dot, wx, wy, ww, wh, px, py;
 
 	private Lcd(int w, int h) {
-		s = Math.min(h * 0.94f / BH, w * 0.9f / BW);
+		float smax = Math.min(h * 0.94f / BH, w * 0.9f / BW);
+		// 液晶のドットは整数 px。本体の大きさはそこから逆算する（窓がずれない）
+		dot = Math.max(2, (int) (DT * smax));
+		s = dot / DT;
 		bw = Math.round(BW * s);
 		bh = Math.round(BH * s);
+		ww = (COLS + 2) * dot;
+		wh = (ROWS + 2) * dot;
 		bx = (w - bw) / 2;
 		by = (h - bh) / 2;
-		dot = Math.max(2, Math.round(LCD_W * s / COLS));
-		wx = bx + Math.round(LCD_X * s);
+		wx = bx + (bw - ww) / 2;
 		wy = by + Math.round(LCD_Y * s);
-		ww = Math.round(LCD_W * s);
-		wh = Math.round(LCD_H * s);
-		px = wx + (ww - COLS * dot) / 2;
-		py = wy + (wh - ROWS * dot) / 2;
+		px = wx + dot;
+		py = wy + dot;
 	}
 
 	static Lcd of(int w, int h) {
