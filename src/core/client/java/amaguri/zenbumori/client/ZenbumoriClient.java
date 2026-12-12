@@ -18,6 +18,7 @@ public class ZenbumoriClient implements ClientModInitializer {
 		amaguri.zenbumori.fps.client.FpsClientInit.init();
 		amaguri.zenbumori.horror.client.HorrorClientInit.init();
 		amaguri.zenbumori.chameleon.client.ChameleonClientInit.init();
+		amaguri.zenbumori.card.client.CardClientInit.init();
 		amaguri.zenbumori.mystery.client.MysteryClientInit.init();
 		amaguri.zenbumori.race.client.RaceClientInit.init();
 		amaguri.zenbumori.fight.client.FightClientInit.init();
