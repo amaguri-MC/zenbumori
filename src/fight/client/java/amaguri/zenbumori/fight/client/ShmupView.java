@@ -135,12 +135,7 @@ public final class ShmupView implements GameView {
 		int tw = Math.max(24, Math.round(72 * h / 270f));
 		for (int x = fx0 - tw; x > -tw; x -= tw) Draw.image(g, side, x, 0, tw, h);
 		for (int x = fx0 + fw; x < w; x += tw) {
-			var pose = g.pose();
-			pose.pushMatrix();
-			pose.translate(x + tw, 0);
-			pose.scale(-1f, 1f);
-			Draw.image(g, side, 0, 0, tw, h);
-			pose.popMatrix();
+			Draw.regionFlipped(g, side, x, 0, tw, h, 0, 0, side.w(), side.h());
 		}
 	}
 

@@ -141,7 +141,7 @@ public final class MysteryLogic implements ChapterLogic {
 		for (ServerPlayer p : Director.party(s)) {
 			if (isFar(p, s)) {
 				double off = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 1.2;
-				Stage.tp(p, sp.pos().add(off, 0, 0), sp.yaw());
+				Stage.tp(p, sp.pos().add(0, 0, off), sp.yaw()); // 扉（x 方向）ではなく横へずらす
 				i++;
 			}
 		}

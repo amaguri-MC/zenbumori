@@ -285,12 +285,8 @@ public final class FightView implements GameView {
 				if (face > 0) {
 					g.blit(RenderPipelines.GUI_TEXTURED, fx.id(), bx, by, (float) (32 * ((frame / 3) % 2)), 64f, ww, hh, 32, 16, fx.w(), fx.h(), 0xFFFFFFFF);
 				} else {
-					var pose = g.pose();
-					pose.pushMatrix();
-					pose.translate(bx + ww, by);
-					pose.scale(-1f, 1f);
-					g.blit(RenderPipelines.GUI_TEXTURED, fx.id(), 0, 0, (float) (32 * ((frame / 3) % 2)), 64f, ww, hh, 32, 16, fx.w(), fx.h(), 0xFFFFFFFF);
-					pose.popMatrix();
+					// 左向き：UV を右から左へ（負の拡大は裏面として消える）
+					g.blit(RenderPipelines.GUI_TEXTURED, fx.id(), bx, by, (float) (32 * ((frame / 3) % 2) + 32), 64f, ww, hh, -32, 16, fx.w(), fx.h(), 0xFFFFFFFF);
 				}
 			}
 		}

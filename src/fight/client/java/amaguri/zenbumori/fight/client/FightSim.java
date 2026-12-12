@@ -153,7 +153,7 @@ public final class FightSim implements GameSim {
 
 	/** 負けた回数 → 敵の強さ（1.0=初回の強さ、小さいほど弱い）。 */
 	public static double difficulty(int tries) {
-		return Math.max(0.0, tries == 0 ? 1.05 : tries == 1 ? 0.952 : tries == 2 ? 0.91 : Math.max(0.0, 0.82 - 0.12 * (tries - 3)));
+		return Math.max(0.0, tries == 0 ? 1.05 : tries == 1 ? 0.92 : tries == 2 ? 0.80 : Math.max(0.0, 0.68 - 0.1 * (tries - 3)));
 	}
 
 	public double diff() {
