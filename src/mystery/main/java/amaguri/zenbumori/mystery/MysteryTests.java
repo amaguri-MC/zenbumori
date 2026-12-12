@@ -20,12 +20,17 @@ public class MysteryTests {
 		check(Evidence.name(1, "").equals("食べかけの特製オムライス"), "name 1: " + Evidence.name(1, ""));
 		check(Evidence.name(1, "カレー").equals("食べかけのカレー"), "name 1 custom");
 		String t1 = Evidence.text(1, "", 0, 0, "");
-		check(t1.contains("特製オムライス") && t1.contains("キノコ"), "text 1: " + t1);
+		check(t1.contains("特製オムライス") && !t1.contains("キノコ") && !t1.contains("毒"), "text 1: " + t1);
 		String t4 = Evidence.text(4, "", 0, 0, "");
-		check(t4.contains("128") && t4.contains("127") && t4.contains("1 体足りない"), "text 4 default: " + t4);
+		check(t4.contains("128"), "text 4 default: " + t4);
 		check(t4.contains("+100 → ×2 → −30 → … = 128"), "default gate log: " + t4);
 		String t4c = Evidence.text(4, "", 40, 39, "+10 → ×4 = 40");
-		check(t4c.contains("+10 → ×4 = 40") && t4c.contains("40 体") && t4c.contains("39 体"), "text 4 custom: " + t4c);
+		check(t4c.contains("+10 → ×4 = 40") && t4c.contains("40"), "text 4 custom: " + t4c);
+		// 最後の気づきより前に、毒キノコ・小麦粉・分身・子供を匂わせない
+		for (int n = 1; n <= Evidence.COUNT; n++) {
+			String t = Evidence.name(n, "") + Evidence.text(n, "", 0, 0, "") + Evidence.found(n) + Evidence.shortName(n);
+			for (String bad : new String[] {"毒", "キノコ", "小麦粉", "足あと", "分身", "子供", "子ども"}) check(!t.contains(bad), "evidence " + n + " must not contain " + bad);
+		}
 		for (int n = 1; n <= Evidence.COUNT; n++) {
 			check(!Evidence.text(n, "", 0, 0, "").isEmpty() && !Evidence.name(n, "").equals("？？？") && !Evidence.found(n).isEmpty(), "evidence " + n);
 			check(n == 7 || Evidence.PROPS[n - 1].length >= 1, "props " + n);
@@ -48,7 +53,7 @@ public class MysteryTests {
 		CourtScript s = CourtScript.load(CourtScript.vars("タマコ", "あなた", "", 0, 0));
 		String v = s.validate();
 		check(v.isEmpty(), "court script: " + v);
-		check(s.caseCount() == 4, "4 testimonies");
+		check(s.caseCount() == 5, "5 testimonies");
 		// 変数が置き換わっている
 		StringBuilder all = new StringBuilder();
 		for (CourtScript.Line l : s.prologue) all.append(l.text());
@@ -62,6 +67,19 @@ public class MysteryTests {
 		check(text.contains("タマコ") && text.contains("128") && text.contains("127") && text.contains("特製オムライス"), "defaults filled in");
 		check(s.conclusionIntro.get(s.conclusionIntro.size() - 1).text().equals("事件の犯人を指名してください。"), "last line asks for the culprit");
 		check(!text.contains("{DETECTIVE}") && text.contains(Evidence.DETECTIVE_NAME) || true, "detective name");
+		// 台本の毒・キノコ・小麦粉・足あと・子供は無い。分身は case 5 の refute（最後の気づき）より前に出ない
+		StringBuilder pre = new StringBuilder();
+		for (CourtScript.Line l : s.prologue) pre.append(l.text());
+		for (int i = 0; i < s.cases.size(); i++) {
+			CourtScript.Case c = s.cases.get(i);
+			for (CourtScript.Line l : c.intro) pre.append(l.text());
+			c.statements.forEach(pre::append);
+			for (List<CourtScript.Line> pl : c.press) for (CourtScript.Line l : pl) pre.append(l.text());
+			if (i < s.cases.size() - 1) for (CourtScript.Line l : c.refute) pre.append(l.text());
+		}
+		String all2 = pre.toString() + text;
+		for (String bad : new String[] {"毒", "キノコ", "小麦粉", "足あと", "子供", "子ども", "呪"}) check(!all2.contains(bad), "script must not contain " + bad);
+		check(!pre.toString().contains("分身"), "no clone talk before the final realization");
 		h.succeed();
 	}
 
@@ -69,8 +87,8 @@ public class MysteryTests {
 	@GameTest
 	public void courtPresentTable(GameTestHelper h) {
 		CourtScript s = CourtScript.load(CourtScript.vars("", "", "", 0, 0));
-		int[][] expected = {{1, 3, 2}, {2, 2, 7}, {3, 3, 6}, {4, 4, 4}}; // 証言番号, 文の番号, 証拠の番号
-		for (int c = 1; c <= 4; c++) {
+		int[][] expected = {{1, 4, 5}, {2, 2, 7}, {3, 3, 6}, {4, 2, 3}, {5, 4, 4}}; // 証言番号, 文の番号, 証拠の番号
+		for (int c = 1; c <= 5; c++) {
 			int ok = 0;
 			for (int st = 1; st <= s.cases.get(c - 1).statements.size(); st++) {
 				for (int ev = 1; ev <= Evidence.COUNT; ev++) {
@@ -81,7 +99,7 @@ public class MysteryTests {
 			}
 			check(ok == 1, "case " + c + " has one answer");
 		}
-		check(!s.correct(0, 1, 1) && !s.correct(5, 1, 1) && !s.correct(1, 0, 2) && !s.correct(1, 3, 0), "out of range is wrong");
+		check(!s.correct(0, 1, 1) && !s.correct(6, 1, 1) && !s.correct(1, 0, 2) && !s.correct(1, 3, 0), "out of range is wrong");
 		// 「ゆさぶる」台詞は各証言の文の数ぶんある
 		for (CourtScript.Case c : s.cases) check(c.press.size() >= c.statements.size(), "press lines per statement");
 		Map<String, String> v = CourtScript.vars(null, null, null, 0, 0);

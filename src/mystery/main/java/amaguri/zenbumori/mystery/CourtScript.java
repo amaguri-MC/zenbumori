@@ -252,7 +252,7 @@ public final class CourtScript {
 	/** 台本の不備（無ければ空）。ゲームテストで確かめる。 */
 	public String validate() {
 		StringBuilder b = new StringBuilder();
-		if (cases.size() != 4) b.append("cases=").append(cases.size()).append(' ');
+		if (cases.size() != 5) b.append("cases=").append(cases.size()).append(' ');
 		for (int i = 0; i < cases.size(); i++) {
 			Case c = cases.get(i);
 			if (c.statements.size() < 3) b.append("case").append(i + 1).append(" statements ");

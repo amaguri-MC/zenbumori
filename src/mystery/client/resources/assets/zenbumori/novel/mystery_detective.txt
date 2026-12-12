@@ -2,7 +2,7 @@
 @bg bg_final_room
 @show center detective_normal
 {detective}: 証拠は 7 つ、すべてそろいました。
-{detective}: 密室、小さな穴、小さな足あと、胸の刺し傷。毒キノコは、ただの引っかけでしょう。
+{detective}: 密室、壁の小さな穴、低い所のすり跡、胸の刺し傷。ばらばらの手がかりが、ひとつの答えを指しています。
 {detective}: さあ、{PLAYER} さん。法廷を開きますか？
 @choice 法廷を開く|もう少し調べる
 @if choice=0

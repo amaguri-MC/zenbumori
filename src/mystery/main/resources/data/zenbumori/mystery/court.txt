@@ -2,7 +2,7 @@
 #  法廷の台本（下書き。あとからここを直すだけで台詞が変わる）
 #
 #  書式
-#    [節]            [common] [prologue] [case 1]〜[case 4] [conclusion]
+#    [節]            [common] [prologue] [case 1]〜[case 5] [conclusion]
 #    key: 値         同じ key を並べると複数行になる（上から順に出る）
 #    台詞            話者|立ち絵|本文
 #                    話者 - は地の文。立ち絵は novel/<名前>（空なら変えない）。
@@ -21,10 +21,11 @@
 #    refute:  正解した後の台詞
 #    wrong:   間違えた時の台詞（無ければ [common] の wrong）
 #
-#  証拠の番号: 1=料理 2=毒キノコ 3=小麦粉の足あと 4=扉の記録 5=出荷台帳と売上帳 6=壁の小さな穴 7=胸の傷口
+#  証拠の番号: 1=料理 2=館の見取り図 3=壁の低いすり跡 4=扉の記録 5=出荷台帳と売上帳 6=壁の小さな穴 7=胸の傷口
+#  ※最後の気づき（case 5 の refute）より前に、分身・小さい人・子供の話を出さないこと。
 #
 #  [conclusion] の最後の台詞が終わると、法廷の画面は閉じてマイクラの画面に戻る。
-#  そこで、後ろについてくる分身の中の「針を持った 1 体」を右クリックで指名する。
+#  そこで、目の前に並んだ分身の中の「針を持った 1 体」を右クリックで指名する。
 # ====================================================================
 
 [common]
@@ -46,51 +47,51 @@ line: 裁判長|| では、最初の証人を。
 
 # --------------------------------------------------------------------
 [case 1]
-title: 証言その1　毒キノコのゆくえ
+title: 証言その1　外から来た人
 witness: ノーリ|shipper_normal
 intro: ノーリ|shipper_normal|ええと…ぼくは牧場の出荷係のノーリです。
-intro: ノーリ|shipper_normal|毒キノコのことなら、ぼくがいちばん詳しいと思うよ。
+intro: ノーリ|shipper_normal|この館のことなら、ぼくなりに考えてきたよ。
 s: ぼくは出荷係だ。毎日、牧場の仕事を見ているよ。
-s: あの料理に毒キノコのかけらが混ざっていたのは、間違いない。
-s: その毒キノコは、牧場の外から持ち込まれたものなんだ。
-s: つまり、外から来た行商人のガランが怪しいってことさ！
-s: ぼくは畑の裏の暗がりになんて、近づいたこともないしね。
+s: この館に入れるのは、館に呼ばれた人だけのはずだ。
+s: でも、{NAME} は殺されてしまった。外から来た誰かの仕業に違いない。
+s: 外から来たといえば、行商人のガランだ。あいつが怪しい！
+s: だってあいつ、いつも怪しげな物を売り歩いているじゃないか。
 p1: ノーリ|shipper_normal|毎日、同じ時間に畑を回っているんだ。ほんとうだよ。
-p2: ノーリ|shipper_sweat|だって、あの紫色の傘…あれは毒キノコ以外にありえないだろう？
+p2: ノーリ|shipper_normal|館に招かれたのは、ぼくたち牧場の仲間だけ…のはずなんだ。
 p3: ノーリ|shipper_sweat|{shake}えっ！？ ぼ、ぼくの考えがおかしいっていうのかい？
-p3: ノーリ|shipper_sweat|この牧場の外から来たに決まっているよ！ …きっとね。
-p4: ノーリ|shipper_normal|ガランは行商人だろう。外からいろんな物を持ってくるんだ。
-p5: ノーリ|shipper_sweat|…あそこは暗いし、キノコが生えているから近づくなって、ぼく自身が言ったんだ。
-weak: 3|2
+p4: ノーリ|shipper_sweat|ガランは行商人だろう。外からいろんな物を持ってくるんだ。
+p4: ノーリ|shipper_sweat|だから、あいつがいちばん怪しいと思う。他に誰がいるっていうんだい？
+p5: ノーリ|shipper_normal|商売のことを悪く言うつもりはないけど…どうも信用できないんだ。
+weak: 4|5
 refute: {DETECTIVE}|detective_point|{flash}その証言には、矛盾があります！
-refute: {DETECTIVE}|detective_point|この毒キノコは、牧場の畑の裏の暗がりにしか生えていません。外から持ち込む必要などないのです。
-refute: ノーリ|shipper_sweat|{shake}うっ…！ た、たしかに…そのキノコは、ここに生えているやつだ…
-refute: 裁判長|| つまり、毒キノコは牧場の中で手に入った、ということですね。
-refute: ガラン|merchant_normal|{shake}待て待て！ ならハッキリしている！ 料理を作ったのは、そこの主人公だ！
+refute: {DETECTIVE}|detective_point|ガランさんの売上帳です。事件のあった時刻、ガランさんは店先でずっと商売をしていました。
+refute: ノーリ|shipper_sweat|{shake}うっ…！ たしかに、記録がびっしり残っている…
+refute: 裁判長|| ガランさんには、アリバイがあるということですね。
+refute: ガラン|merchant_normal|{shake}ほれみろ！ …そもそも、あの料理を食べて {NAME} は倒れたんだ。作ったのは、そこの主人公だ！
 wrong: ノーリ|shipper_normal|ええと…それは、いま話した内容とは関係がないんじゃないかな？
 
 # --------------------------------------------------------------------
 [case 2]
-title: 証言その2　本当の死因
+title: 証言その2　倒れた原因
 witness: ガラン|merchant_normal
 intro: ガラン|merchant_normal|行商人のガランだ。俺の見たことを話させてもらうぞ。
 s: あの{DISH}を作ったのは、そこの主人公だ。
-s: {NAME} の死因は、料理に混ぜられた毒キノコの毒だ。間違いない！
-s: 毒を混ぜられるのは、料理を作った本人だけだ。
+s: {NAME} は、あの料理を食べて倒れたんだ。死因は、料理に決まっている！
+s: 料理を作れたのは、作った本人だけだ。
 s: 犯人は主人公で決まりだ！ 言い逃れはできないぜ。
 s: 俺はずっと売上帳をつけていた。館には近づいてもいない。
 p1: ガラン|merchant_normal|音ゲーでせっせと作っていたのを、この目で見たからな。
-p2: ガラン|merchant_normal|{shake}毒キノコ入りの料理を食べて倒れた。ほかに何がある？
-p2: ガラン|merchant_normal|死因は毒。これは絶対に動かない事実だ！
+p2: ガラン|merchant_normal|{shake}料理を食べて倒れた。ほかに何がある？
+p2: ガラン|merchant_normal|死因は料理。これは絶対に動かない事実だ！
 p3: ガラン|merchant_normal|料理を作った者が犯人。単純な話じゃないか。
 p4: ガラン|merchant_normal|証拠も証言もそろっている。これ以上、何が必要なんだ？
 p5: ガラン|merchant_normal|帳簿を見ればわかる。その時刻、俺は店先で売っていたんだ。
 weak: 2|7
-refute: {DETECTIVE}|detective_point|{flash}待ってください！ 死因は毒ではありません！
-refute: {DETECTIVE}|detective_point|{NAME} の胸には、針で刺したような小さな傷がありました。毒キノコは、死因ではないのです。
+refute: {DETECTIVE}|detective_point|{flash}待ってください！ 死因は料理ではありません！
+refute: {DETECTIVE}|detective_point|{NAME} の胸には、針で刺したような小さな傷がありました。{NAME} は、刺されて亡くなったのです。
 refute: ガラン|merchant_normal|{shake}な、なんだと…！ 刺し傷…？
-refute: 裁判長|| 毒キノコ入りの料理は、事件の本筋ではなかった、ということですね。
-refute: ワトソン|assistant_normal|…それなら、わたしから整理させてください。
+refute: 裁判長|| 料理は、事件の本筋ではなかった、ということですね。
+refute: ワトソン|assistant_normal|…それなら、わたしから現場の状況を整理させてください。
 
 # --------------------------------------------------------------------
 [case 3]
@@ -109,34 +110,55 @@ p4: ワトソン|assistant_normal|状況だけ見れば、そうなってしま�
 p5: ワトソン|assistant_normal|ええ、わたしは {PLAYER} さんを信じています。
 weak: 3|6
 refute: {DETECTIVE}|detective_point|{flash}いいえ、入口はもうひとつありました！
-refute: {DETECTIVE}|detective_point|扉の横の壁に、とても小さな穴があいています。人は通れませんが、小さな者なら…！
+refute: {DETECTIVE}|detective_point|扉の横の壁に、小さな穴があいています。{NAME} を刺した何者かは、この穴を使ったのではないでしょうか。
 refute: ワトソン|assistant_normal|{shake}あっ…あんな所に穴が…！
-refute: {DETECTIVE}|detective_normal|穴の近くには、小麦粉にくっきり残った、小さな足あとも…。
-refute: {DETECTIVE}|detective_normal|小さな穴…小さな足あと…まるで、子供…？
-refute: {DETECTIVE}|detective_normal|…いえ、この館に子供なんて、いないはず…。
-refute: 裁判長|| 弁護側、犯人は子供だというのですか？ 館には、そんな人物は見当たりませんが。
+refute: {DETECTIVE}|detective_normal|…ですが、人が通れる大きさではありません。いったい、誰がこの穴を…？
+refute: 裁判長|| 弁護側、その穴を通った者がいる証拠はあるのですか？
 
 # --------------------------------------------------------------------
 [case 4]
-title: 証言その4　つながっていた扉
+title: 証言その4　穴を通ったもの
+witness: ノーリ|shipper_normal
+intro: ノーリ|shipper_normal|穴だって？ ぼくに言わせれば、あんなの、ただの壁の傷みだよ。
+s: あの穴は、古い館だから壁が傷んでできたものだ。
+s: 誰かが通った跡なんて、どこにもないはずだ。
+s: 穴の近くの壁だって、ただの汚れにすぎない。
+s: だから、あの部屋は、やっぱり密室だったんだ。
+s: 犯人は扉を開けた {PLAYER} さん…と考えるしかないよ。
+p1: ノーリ|shipper_normal|何百年も前の館なんだ。穴のひとつくらい、あるさ。
+p2: ノーリ|shipper_sweat|{shake}通った跡？ そんなもの、あるわけがない！
+p3: ノーリ|shipper_sweat|ただの汚れ、ただの擦れ跡さ。調べるまでもないよ。
+p4: ノーリ|shipper_normal|密室は密室。それがいちばん自然な考え方だろう？
+p5: ノーリ|shipper_sweat|ぼくだって {PLAYER} を疑いたくはないけど…仕方ないじゃないか。
+weak: 2|3
+refute: {DETECTIVE}|detective_point|{flash}待ってください！ 通った跡は、確かにあります！
+refute: {DETECTIVE}|detective_point|穴の近くの壁の、床に近い低い所に、何かが擦れた跡が残っていました。ただの汚れではありません。
+refute: ノーリ|shipper_sweat|{shake}ぐっ…！ 低い所の…擦れ跡…
+refute: {DETECTIVE}|detective_normal|何者かが、この穴を通って部屋に出入りした。これは間違いありません。
+refute: 裁判長|| …では、その人物は誰なのですか？
+
+# --------------------------------------------------------------------
+[case 5]
+title: 証言その5　つながっていた扉
 witness: ガラン|merchant_normal
-intro: ガラン|merchant_normal|ふん、子供だと？ 笑わせるな。もう一度、俺が話してやる。
-s: 小さな足あとに、小さな穴。…まあ、子供のしわざに見えなくもないな。
-s: だが、この館に子供なんているはずがない。いたら、とっくに見つけている。
-s: 足あとも穴も、どうせネズミだ。ネズミ穴にネズミの足あと、それで説明がつく。
-s: 数字の扉をくぐった分身たちも、ただの飾りだ。事件とは関係ない。
+intro: ガラン|merchant_normal|ふん、穴を通った誰かがいたとしてもだ。人が通れる穴じゃないんだぞ。
+s: あの穴を通れる者など、この館にはいない。
+s: ここにいるのは、牧場の仲間と {PLAYER} さんだけだ。みんな大人だ。
+s: ということは、誰にも犯行は無理だったということになる。
+s: 館の廊下の数字の扉だって、ただの遊びだ。事件とは関係ない。
 s: つまり、犯人は誰かわからん。審理は打ち切りにするべきだ！
 p1: ガラン|merchant_normal|言い方はともかく、ほかに説明のしようがないだろう。
-p2: ガラン|merchant_normal|{shake}この館に子供？ そんな者は一人もいない！
-p3: ガラン|merchant_normal|ネズミが針を持って人を刺すか？ …いや、わからんが、そう考えるしかないだろう。
+p2: ガラン|merchant_normal|{shake}大人があの穴を通れるわけがない！
+p3: ガラン|merchant_normal|誰にも無理なものは無理だ。それで話は終わりだろう。
 p4: ガラン|merchant_normal|ただの数字の扉だ。+100 とか ×2 とか、遊びみたいなもんだろう。
+p4: ガラン|merchant_normal|あんな扉が、事件につながっているとでも言うのか？
 p5: ガラン|merchant_normal|証拠も犯人もわからないなら、これ以上は無駄だ。
 weak: 4|4
 refute: {DETECTIVE}|detective_point|{flash}待ってください。その数字の扉こそ、答えです！
-refute: {DETECTIVE}|detective_point|扉の記録では、分身は {CLONES} 体のはず。ところが、この部屋に付いてきたのは {SEEN} 体だけでした。
-refute: ガラン|merchant_normal|{shake}…足りない…？ あ、あの分身どもは、ついさっき生まれたばかり…
-refute: {DETECTIVE}|detective_point|そう…分身は、ついさっきの数字の扉で生まれたもの。「この館に子供はいない」、その通りです。
-refute: {DETECTIVE}|detective_normal|けれど、小さな分身なら、あの小さな穴を通れます。
+refute: {DETECTIVE}|detective_point|扉の記録では、最後の数は {CLONES}。ところが、この部屋に付いてきたのは {SEEN} 体だけでした。
+refute: ガラン|merchant_normal|{shake}…数が、合わない…？ 付いてきた…？ 何の話だ！
+refute: {DETECTIVE}|detective_normal|扉をくぐるたび、{PLAYER} さんの後ろには分身が生まれました。分身が生まれたのは、あの廊下で、ついさっきのことです。
+refute: {DETECTIVE}|detective_normal|館の中なら、分身は小さな穴を通れます。
 refute: {DETECTIVE}|detective_point|{shake}あの数字の扉…実は、犯行現場につながっていたのです！
 refute: 裁判長|| ま、まさか…犯人は…。
 
@@ -144,5 +166,5 @@ refute: 裁判長|| ま、まさか…犯人は…。
 [conclusion]
 intro: {DETECTIVE}|detective_normal|廊下のあと、1 体の分身が本体の行列をこっそり抜け出し、小さな穴から先に部屋へ入った。
 intro: {DETECTIVE}|detective_normal|{NAME} を針で刺し、何食わぬ顔で行列へ戻った…。
-intro: {DETECTIVE}|detective_point|その分身は今も、{PLAYER} さんの後ろにいます。針を持ったまま！
+intro: {DETECTIVE}|detective_point|その分身は今も、{PLAYER} さんのそばにいます。針を持ったまま！
 intro: 裁判長|| 事件の犯人を指名してください。

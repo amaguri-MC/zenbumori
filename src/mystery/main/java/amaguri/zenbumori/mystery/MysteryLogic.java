@@ -93,6 +93,7 @@ public final class MysteryLogic implements ChapterLogic {
 		placePlayers(s);
 		setupLeftovers(s);
 		spawnPeople(s);
+		hideClones(s, true);
 		Director.effect(s, "mystery.reset", "");
 		Director.objective(s, "");
 		// 冒頭：探偵より先に「死んでる…!?」。そのあと間をおいて探偵が現れる（ツッコミしろ）
@@ -231,6 +232,14 @@ public final class MysteryLogic implements ChapterLogic {
 			chibi.setActorScale(scale);
 			chibi.setOwner(owner);
 			needleId = chibi.getUUID();
+		}
+	}
+
+	/** 分身は最後の気づきまで見せない（調査中は透明にして隅に置いておく）。 */
+	private static void hideClones(MinecraftServer s, boolean hide) {
+		for (ActorEntity a : Actors.find(s, "mystery.clone")) {
+			a.setInvisible(hide);
+			if (hide) a.setCustomNameVisible(false);
 		}
 	}
 
@@ -418,7 +427,7 @@ public final class MysteryLogic implements ChapterLogic {
 			case "mystery.merchant" -> interview(s, p, "garan", 2);
 			case "mystery.assistant" -> interview(s, p, "watson", 4);
 			case "mystery.detective" -> detectiveTalk(s, p, actor);
-			case "mystery.clone", "mystery.clone_needle" -> actor.say(new String[] {"…", "ぞろぞろ…", "ぼくは本体のおまけ。", "なにも見てないよ！"}[(int) (Director.serverTicks() % 4)], 40);
+			case "mystery.clone", "mystery.clone_needle" -> actor.say("…", 30);
 			case "mystery.body" -> collect(s, p, 7);
 			default -> {
 			}
@@ -609,6 +618,8 @@ public final class MysteryLogic implements ChapterLogic {
 		lastPickAt = 0;
 		Director.objective(s, "犯人を、右クリックで指名しよう");
 		ActorEntity n = needleClone(s);
+		hideClones(s, false);
+		lineUpFront(s);
 		if (n != null) n.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_NUGGET));
 		syncHud(s);
 		Director.telop(s, "事件の犯人を指名してください。", "犯人だと思う人物を右クリック", 0xFFC83C, 120);
@@ -631,23 +642,32 @@ public final class MysteryLogic implements ChapterLogic {
 	private static long lastPickAt = 0;
 
 	private static void tickPick(MinecraftServer s, long now) {
+		// 指名の間、分身は立ち止まったまま（正面に並べてある）
+	}
+
+	/** 分身をプレイヤー（代表者）の正面に半円で何列か並べ、立ち止まらせる。全員クリックできる。 */
+	private static void lineUpFront(MinecraftServer s) {
 		ServerPlayer rep = Director.rep(s);
 		if (rep == null) return;
-		if (now % 3 != 0) return;
-		double yaw = Math.toRadians(rep.getYRot());
-		Vec3 behind = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
-		Vec3 right = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
 		List<ActorEntity> all = new ArrayList<>(Actors.find(s, "mystery.clone"));
-		for (int i = 0; i < all.size(); i++) {
-			ActorEntity a = all.get(i);
-			int col = i % 6, row = i / 6;
-			Vec3 t = rep.position().add(behind.scale(1.6 + row * 0.7)).add(right.scale((col - 2.5) * 0.7));
-			double d2 = a.position().distanceToSqr(t);
-			if (d2 > 100) {
-				a.snapTo(t.x, t.y, t.z, rep.getYRot(), 0f);
+		java.util.Collections.shuffle(all, new java.util.Random(Director.serverTicks()));
+		double yaw = Math.toRadians(rep.getYRot());
+		Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+		Vec3 right = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
+		int idx = 0;
+		for (int row = 0; idx < all.size(); row++) {
+			double r = 2.6 + row * 0.9;
+			int n = Math.max(3, (int) Math.floor(r * Math.toRadians(150) / 0.65));
+			for (int k = 0; k < n && idx < all.size(); k++, idx++) {
+				double ang = n == 1 ? 0 : Math.toRadians(-75 + 150.0 * k / (n - 1));
+				Vec3 dir = fwd.scale(Math.cos(ang)).add(right.scale(Math.sin(ang)));
+				Vec3 t = rep.position().add(dir.scale(r));
+				ActorEntity a = all.get(idx);
 				a.getNavigation().stop();
-			} else if (d2 > 0.4) {
-				a.getNavigation().moveTo(t.x, t.y, t.z, 1.5);
+				float face = (float) Math.toDegrees(Math.atan2(t.x - rep.getX(), rep.getZ() - t.z));
+				a.snapTo(t.x, rep.getY(), t.z, face, 0f);
+				a.setYHeadRot(face);
+				a.setYBodyRot(face);
 			}
 		}
 	}
