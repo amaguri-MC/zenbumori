@@ -198,9 +198,9 @@ public final class FpsFx {
 			}
 			for (int i = 0; i < 8; i++) {
 				double ang = i * Math.PI / 4;
-				drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0x2A0A4A), (float) Math.cos(ang) * 1.7f * s + shakeX, (float) Math.sin(ang) * 1.7f * s + shakeY);
+				drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0x2A0A4A), (float) Math.cos(ang) * 0.9f * s + shakeX, (float) Math.sin(ang) * 0.9f * s + shakeY);
 			}
-			drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0xFFE04A), 0.9f * s + shakeX, 0.9f * s + shakeY);
+			drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0xFFE04A), 0.45f * s + shakeX, 0.45f * s + shakeY);
 			drawBig(g, font, comp, tw, cx, cy, s, argb(a, 0xFF2E88), shakeX, shakeY);
 		}
 

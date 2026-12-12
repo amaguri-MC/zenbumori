@@ -40,6 +40,10 @@
 			"environment": "client"
 		},
 		{
+			"config": "zenbumori.fps.client.mixins.json",
+			"environment": "client"
+		},
+		{
 			"config": "zenbumori.race.client.mixins.json",
 			"environment": "client"
 		}

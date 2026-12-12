@@ -31,6 +31,12 @@ public final class FpsClientInit {
 		return specialKey == null ? "R" : specialKey.getTranslatedKeyMessage().getString();
 	}
 
+	/** 肩越しカメラを効かせるか（Mixin から呼ぶ）。 */
+	public static boolean shoulderActive() {
+		Minecraft mc = Minecraft.getInstance();
+		return active() && mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK;
+	}
+
 	/** FPS 章の間か。 */
 	public static boolean active() {
 		return "FPS".equals(ClientState.chapter);

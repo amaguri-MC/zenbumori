@@ -277,7 +277,7 @@ public final class FpsHud {
 
 	private static void drawTank(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
 		int x = 10;
-		int y = 10;
+		int y = 34;
 		int tw = Math.max(24, (int) (w * 0.055));
 		int th = Math.max(40, (int) (h * 0.17));
 		splat(g, x + tw / 2 + 4, y + th / 2, tw / 2 + 4, argb(0.30, PINK), 3);
@@ -299,9 +299,9 @@ public final class FpsHud {
 	}
 
 	private static void drawPaintGauge(GuiGraphicsExtractor g, Font font, int w, int h) {
-		int gw = (int) (w * 0.22);
-		int x = w - gw - 12;
-		int y = 12;
+		int gw = (int) (w * 0.26);
+		int x = w - gw - 10;
+		int y = 34;
 		splat(g, x + gw - 6, y + 10, 12, argb(0.25, PURPLE), 5);
 		String t = "ぬった わりあい";
 		txt(g, font, t, x, y - 2, 0.85f, 0xFFE8EAF4);
@@ -316,8 +316,8 @@ public final class FpsHud {
 		g.fill(x, by, x + gw, by + 2, 0x33FFFFFF);
 		String ps = "ピンク " + Math.round(pinkPm / 10f) + "%";
 		String us = "むらさき " + Math.round(purplePm / 10f) + "%";
-		txt(g, font, ps, x, by + bh + 3, 0.9f, argb(1, PINK));
-		txt(g, font, us, x + gw - tw(font, us, 0.9f), by + bh + 3, 0.9f, argb(1, 0xB070FF));
+		txt(g, font, ps, x, by + bh + 3, 0.8f, argb(1, PINK));
+		txt(g, font, us, x + gw - tw(font, us, 0.8f), by + bh + 3, 0.8f, argb(1, 0xB070FF));
 		String k = "ぶんしん撃破 " + kills;
 		txt(g, font, k, x + gw - tw(font, k, 0.8f), by + bh + 14, 0.8f, 0xFFC8CCDC);
 	}

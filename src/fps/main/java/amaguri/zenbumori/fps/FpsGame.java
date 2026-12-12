@@ -335,7 +335,10 @@ public final class FpsGame {
 		Vec3 look = p.getLookAngle().normalize();
 		Random rnd = new Random(now * 31 + p.getUUID().hashCode());
 		Vec3 dir = look.add((rnd.nextDouble() - 0.5) * 0.05, (rnd.nextDouble() - 0.5) * 0.05, (rnd.nextDouble() - 0.5) * 0.05).normalize();
-		Vec3 origin = eye.add(dir.scale(0.8)).add(0, -0.15, 0);
+		// 肩越しカメラの中心線（視線と平行で、右に SHOULDER ずれた線）が照準。弾はその線の上から出す
+		Vec3 right = new Vec3(-look.z, 0, look.x);
+		if (right.lengthSqr() > 1e-6) right = right.normalize();
+		Vec3 origin = eye.add(right.scale(FpsMath.SHOULDER)).add(dir.scale(0.8));
 		INKS.add(new Ink(origin, dir.scale(SHOT_SPEED), false, p.getUUID(), 0.0, SHOT_LIFE, SHOT_RADIUS));
 		level.sendParticles(ParticleTypes.END_ROD, origin.x, origin.y, origin.z, 1, 0.03, 0.03, 0.03, 0.01);
 		level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.NOTE_BLOCK_PLING, SoundSource.PLAYERS, 0.35f, 1.7f);
@@ -712,7 +715,6 @@ public final class FpsGame {
 				p.removeEffect(MobEffects.SLOWNESS);
 				ps(p).freeze = null;
 			}
-			Director.objective(s, "ピンクで床を塗って " + name() + " を倒せ！");
 			Director.telop(s, "ぶっとばせ！", "床をピンクに塗ろう（しゃがむと自分の色に潜れる）", 0xFF5CA8, 70);
 		}
 	}
@@ -744,6 +746,11 @@ public final class FpsGame {
 	// ---------- FIGHT ----------
 
 	private static void tickFight(MinecraftServer s, List<ServerPlayer> players, long now) {
+		if (now - stepStart == 20) { // DEMO-TEMP
+			FpsPaint.splat(level, new Vec3(center.x - 3, groundY - 0.3, center.z + 18), 7, FpsPaint.PINK);
+			FpsPaint.splat(level, new Vec3(center.x + 8, groundY - 0.3, center.z + 14), 4.5, FpsPaint.PURPLE);
+			FpsPaint.splat(level, new Vec3(center.x + 2, groundY - 0.3, center.z + 26), 3, FpsPaint.PINK);
+		}
 		ActorEntity b = bossEntity();
 		if (b == null) {
 			if (bossMax == 0 || bossHp <= 0) return;

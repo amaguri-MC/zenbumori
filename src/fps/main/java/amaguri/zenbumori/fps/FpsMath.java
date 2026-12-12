@@ -14,6 +14,8 @@ public final class FpsMath {
 
 	public static final int PLAYER_MAX_HP = 100;
 	public static final int FIRE_INTERVAL = 4;
+	/** 肩越しカメラの横ずらし（ブロック）。カメラ（クライアント）と弾の出る位置（サーバー）で同じ値を使う。 */
+	public static final double SHOULDER = 0.7;
 	public static final int BASE_BOSS_HP = 800;
 	/** インクタンク。 */
 	public static final double TANK_MAX = 100.0;

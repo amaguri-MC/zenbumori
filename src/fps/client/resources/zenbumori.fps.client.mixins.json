@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "amaguri.zenbumori.fps.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"FpsCameraMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
