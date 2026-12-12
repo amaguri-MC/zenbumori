@@ -44,7 +44,7 @@ public final class FpsClientInit {
 
 	public static void init() {
 		ClientEffects.register("fps.jigen", a -> FpsFx.startJigen());
-		ClientEffects.register("fps.curse", a -> FpsFx.startCurse());
+		ClientEffects.register("fps.curse", FpsFx::startCurse);
 		ClientEffects.register("fps.hud", FpsHud::onHud);
 		ClientEffects.register("fps.shot", a -> FpsHud.onShot());
 		ClientEffects.register("fps.bomb", a -> FpsHud.onBomb());

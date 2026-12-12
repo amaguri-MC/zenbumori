@@ -17,7 +17,10 @@ public final class FpsFx {
 	private FpsFx() {}
 
 	private static final double JIGEN_SEC = 9.6;
-	private static final double CURSE_SEC = 3.2;
+	private static final double CURSE_SEC = 14.0;
+	private static final double VOICE_T1 = 4.0;
+	private static final double VOICE_T2 = 8.5;
+	private static String curseWho = "";
 	private static final String JIGEN_TEXT = "ジゲン シンカ!!";
 
 	private static long jigenStart = -1;
@@ -58,7 +61,8 @@ public final class FpsFx {
 		jigenStart = -1;
 	}
 
-	static void startCurse() {
+	static void startCurse(String who) {
+		curseWho = who == null ? "" : who;
 		curseStart = System.currentTimeMillis();
 		curseSound = 0;
 	}
@@ -284,7 +288,10 @@ public final class FpsFx {
 		pose.popMatrix();
 	}
 
-	// ---------- 呪い ----------
+	// ---------- 扉が閉まる（閉じ込められる） ----------
+
+	private static final String VOICE_1 = "私は奥の部屋で待ってるわ…";
+	private static final String VOICE_2 = "恐怖を乗り越えて私たちもっと愛しあえると思うの";
 
 	private static void renderCurse(GuiGraphicsExtractor g, double t, long nowMs) {
 		Minecraft mc = Minecraft.getInstance();
@@ -292,55 +299,70 @@ public final class FpsFx {
 		int w = g.guiWidth();
 		int h = g.guiHeight();
 		if (curseSound == 0) {
-			Sfx.play(SoundEvents.WARDEN_HEARTBEAT, 1.0f);
+			Sfx.play(SoundEvents.AMBIENT_CAVE, 0.7f);
 			curseSound = 1;
 		}
-		if (curseSound == 1 && t > 0.25) {
-			Sfx.play(SoundEvents.AMBIENT_CAVE, 0.6f);
+		if (curseSound == 1 && t > 1.0) {
+			Sfx.play(SoundEvents.IRON_DOOR_CLOSE, 0.6f);
+			Sfx.play(SoundEvents.WOODEN_DOOR_CLOSE, 0.5f);
 			curseSound = 2;
 		}
-		if (curseSound == 2 && t > 0.7) {
-			Sfx.play(SoundEvents.ENDER_DRAGON_GROWL, 0.5f);
+		if (curseSound == 2 && t > 1.3) {
+			Sfx.play(SoundEvents.ANVIL_LAND, 0.5f);
 			curseSound = 3;
 		}
-		// 赤黒く暗転（1.2 秒で満ちて、2.4 秒まで保って、最後に晴れる）
-		double a = t < 1.2 ? t / 1.2 : t < 2.4 ? 1.0 : Math.max(0, 1 - (t - 2.4) / 0.8);
-		g.fill(0, 0, w, h, argb(a * 0.94, 0x16000A));
-		g.fillGradient(0, 0, w, h / 2, argb(a * 0.65, 0x8A0010), 0x008A0010);
-		g.fillGradient(0, h / 2, w, h, 0x008A0010, argb(a * 0.65, 0x8A0010));
-
-		// ノイズ（40 ミリ秒ごとに変わる）
-		Random r = new Random((nowMs / 40) * 7919L + 13);
-		int n = 14 + (int) (70 * a);
-		for (int i = 0; i < n; i++) {
-			int x = r.nextInt(Math.max(1, w));
-			int y = r.nextInt(Math.max(1, h));
-			int ww = 8 + r.nextInt(Math.max(1, w / 4));
-			int hh = 1 + r.nextInt(5);
-			int pick = r.nextInt(5);
-			int col = pick == 0 ? 0xFFFFFF : pick <= 2 ? 0x8C8C8C : 0x700014;
-			double al = (0.18 + 0.4 * r.nextDouble()) * Math.min(1, 0.4 + a);
-			g.fill(x, y, x + ww, y + hh, argb(al, col));
+		if (curseSound == 3 && t > 2.4) {
+			Sfx.play(SoundEvents.TRIPWIRE_CLICK_ON, 1.6f);
+			curseSound = 4;
 		}
-		// 走査線
-		for (int y = 0; y < h; y += 4) g.fill(0, y, w, y + 1, argb(0.28 * a, 0x000000));
-		// ずれる帯
-		if (r.nextInt(3) == 0) {
-			int y = r.nextInt(Math.max(1, h));
-			g.fill(0, y, w, y + 3 + r.nextInt(14), argb(0.35 * a, 0xFF2030));
+		if (curseSound == 4 && t > 2.7) {
+			Sfx.play(SoundEvents.IRON_TRAPDOOR_CLOSE, 1.2f);
+			curseSound = 5;
 		}
-		// 「呪」がちらつく
-		if (t > 0.6 && t < 2.5 && r.nextInt(4) != 0) {
-			float sc = h / 9f * 0.55f;
-			String s = "呪";
-			float jx = (r.nextFloat() - 0.5f) * 14f;
-			float jy = (r.nextFloat() - 0.5f) * 10f;
+		if (curseSound == 5 && t > VOICE_T1 + 0.1) {
+			Sfx.play(SoundEvents.NOTE_BLOCK_CHIME, 0.7f);
+			curseSound = 6;
+		}
+		if (curseSound == 6 && t > VOICE_T2 + 0.1) {
+			Sfx.play(SoundEvents.NOTE_BLOCK_CHIME, 0.6f);
+			curseSound = 7;
+		}
+		// 暗転：1.0 秒で真っ暗、扉の音のあと最後まで保つ
+		double a = t < 1.0 ? t / 1.0 : t < CURSE_SEC - 1.0 ? 1.0 : Math.max(0, (CURSE_SEC - t));
+		g.fill(0, 0, w, h, argb(a, 0x000000));
+		// 扉が閉まる：左右から黒い扉が中央へ（1.0〜1.3 秒）
+		if (t > 0.9 && t < 3.0) {
+			double c = Math.min(1.0, (t - 0.9) / 0.4);
+			int half = (int) (w / 2 * c);
+			g.fill(0, 0, half, h, 0xFF0C0A08);
+			g.fill(w - half, 0, w, h, 0xFF0C0A08);
+			g.fill(half - 2, 0, half, h, 0xFF3A3028);
+			g.fill(w - half, 0, w - half + 2, h, 0xFF3A3028);
+			if (t > 1.3 && t < 1.5) {
+				// 閉まった衝撃で少し白く揺れる
+				g.fill(0, 0, w, h, argb(0.18 * (1.5 - t) / 0.2, 0xFFFFFF));
+			}
+		}
+		// 鍵の音のときだけ小さな金色の光
+		if (t > 2.4 && t < 2.8) {
+			g.fill(w / 2 - 3, h / 2 - 3, w / 2 + 3, h / 2 + 3, argb(1 - (t - 2.4) / 0.4, 0xFFD060));
+		}
+		// {NAME} の声だけ（絵は出さない）
+		String line = t >= VOICE_T2 ? VOICE_2 : t >= VOICE_T1 ? VOICE_1 : null;
+		if (line != null) {
+			double st = t >= VOICE_T2 ? VOICE_T2 : VOICE_T1;
+			double fa = Math.min(1.0, (t - st) / 0.8);
+			if (t > CURSE_SEC - 1.0) fa *= Math.max(0, CURSE_SEC - t);
+			float sc = line.length() > 16 ? 1.4f : 2.0f;
+			float lw = font.width(line) * sc;
 			var pose = g.pose();
 			pose.pushMatrix();
-			pose.translate(w / 2f - font.width(s) * sc / 2f + jx, h / 2f - 9 * sc / 2f + jy);
+			pose.translate(w / 2f - lw / 2f, h / 2f - 4 * sc);
 			pose.scale(sc, sc);
-			g.text(font, s, 0, 0, argb(0.55 + 0.4 * r.nextDouble(), 0xD01028), false);
+			g.text(font, line, 0, 0, argb(fa, 0xF0E8E8), false);
 			pose.popMatrix();
+			String who = curseWho + "の声";
+			g.text(font, who, (int) (w / 2f - font.width(who) / 2f), (int) (h / 2f + 10 * sc), argb(fa * 0.7, 0xFF8AB8), false);
 		}
 	}
 }

@@ -38,7 +38,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * FPS 章の本体（サーバー）。インクを塗る TPS シューター。
- * ジゲンシンカ演出（約 9.5 秒）→ ボス戦（塗り合い）→ 撃破（スロー）→ 呪い演出 → HORROR。
+ * ジゲンシンカ演出（約 9.5 秒）→ ボス戦（塗り合い）→ 撃破（スロー）→ 扉が閉まる演出と {NAME} の声 → HORROR。
  * 状態は static（章は 1 つしか同時に動かない）。enter で作り直し、exit で全部片付ける。
  */
 public final class FpsGame {
@@ -94,10 +94,10 @@ public final class FpsGame {
 	/** 雨のしずく（落ちる場所と時刻）。 */
 	record Drop(Vec3 pos, long at) {}
 
-	static final String CURSE_LINE = "このままで済むと思わないことね…呪ってやる…！！";
+	static final String CURSE_LINE = "このままで済むと思わないことね…";
 	static final int JIGEN_TICKS = 230;
 	static final int DYING_TICKS = 150;
-	static final int CURSE_TICKS = 46;
+	static final int CURSE_TICKS = 290;
 	static final int DASH_TELE_TICKS = 30;
 	static final int DASH_RECOVER_TICKS = 25;
 	static final double DASH_SPEED = 1.2;
@@ -1164,7 +1164,7 @@ public final class FpsGame {
 		if (age == 45 && b != null) {
 			// 「Finish!」のあとの間をおいて、捨て台詞
 			b.say(CURSE_LINE, 100);
-			Director.telop(s, "呪ってやる…！！", CURSE_LINE, 0xFF2040, 90);
+			Director.telop(s, CURSE_LINE, name(), 0xFF2040, 90);
 			level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0f, 0.5f);
 		}
 		if (b != null) {
@@ -1188,7 +1188,7 @@ public final class FpsGame {
 		if (age >= DYING_TICKS) {
 			step = Step.CURSE;
 			stepStart = now;
-			Director.effect(s, "fps.curse", "");
+			Director.effect(s, "fps.curse", name());
 		}
 	}
 
