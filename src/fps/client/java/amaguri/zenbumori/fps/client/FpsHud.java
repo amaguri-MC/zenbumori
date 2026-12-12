@@ -201,10 +201,14 @@ public final class FpsHud {
 			"【もくてき】ボスの 3 だんかいを のりこえて、ピンクで たおせ！",
 			"【コツ】しょうげき波は ジャンプでかわす。やられても すこしで ふっかつ"
 		};
+		float maxW = 0;
+		for (String l : lines) maxW = Math.max(maxW, tw(font, l, 1f));
+		float sc = Math.min(0.95f, (pw - 24) / Math.max(1f, maxW));
+		int step = Math.max(12, Math.min(24, (ph - 70) / lines.length));
 		int ly = py + 36;
 		for (String l : lines) {
-			txt(g, font, l, px + 12, ly, 0.95f, 0xFFF0F2FF);
-			ly += 24;
+			txt(g, font, l, px + 12, ly, sc, 0xFFF0F2FF);
+			ly += step;
 		}
 		boolean blink = (now / 500) % 2 == 0;
 		String ok = "Enter か Z キーで はじめる";
