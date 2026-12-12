@@ -64,9 +64,18 @@ public final class NovelView implements GameView {
 		drawBg(g, font);
 		for (int s = 0; s < NovelSim.SLOTS; s++) drawSprite(g, font, s);
 		drawWindow(g, font, t);
+		if (sim.howto().isEmpty() && sim.tickCount() > 20) V.goalLine(g, font, sim.name() + " の きもちに こたえよう", V.W - 8, 4);
 		if (sim.choosing()) drawChoices(g, font, t);
 		pose.popMatrix();
 		if (sim.flash() > 0) g.fill(0, 0, V.W, V.H, V.argb(sim.flash(), 0xFFFFFF));
+		if (!sim.howto().isEmpty()) {
+			V.howto(g, font, "恋愛ノベル", new String[] {
+				"Z / Space   文を すすめる（表示中は 全文を だす）",
+				"W / S        選択肢を えらぶ     Z  けってい",
+				"C  オート    V  おしている間 スキップ    X  ログ"},
+				sim.name() + " の こくはくに こたえよう",
+				"選んだ 選択肢で " + sim.name() + " の へんじが かわるよ", sim.howtoTicks());
+		}
 		if (sim.logOpen()) drawLog(g, font);
 		if (sim.ending()) g.fill(0, 0, V.W, V.H, V.argb(sim.endFade(), 0x000000));
 		V.end(g);

@@ -60,9 +60,32 @@ public final class BattleView implements GameView {
 			pose.popMatrix();
 			drawUi(g, font, t, partial);
 		}
+		if (ph == BattleSim.PH_HOWTO) {
+			V.howto(g, font, "バトル", new String[] {
+				"W A S D   カーソルを うごかす     Z  けってい     X  もどる",
+				"「たたかう」で わざを えらぶ（PP が 0 の わざは つかえない）",
+				"「もちもの」で かいふく。「にげる」は できないよ"},
+				sim.enemyName() + " の HP バーを 赤（のこり 20%）まで へらそう",
+				"「ことわる」は こうかばつぐん！ HP が へったら「ねむる」", sim.phaseTicks());
+		} else if (ph == BattleSim.PH_MENU || ph == BattleSim.PH_MOVES) {
+			V.goalLine(g, font, sim.enemyName() + " の HP を 赤まで へらせ！", V.W - 6, 1);
+		}
 		if (sim.flash() > 0 && ph != BattleSim.PH_JIGEN) g.fill(0, 0, V.W, V.H, V.argb(sim.flash() / 10f * 0.6f, 0xFFFFFF));
 		// 登場の暗転フェード
-		if (ph == BattleSim.PH_INTRO && sim.phaseTicks() < 12) g.fill(0, 0, V.W, V.H, V.argb(1f - sim.phaseTicks() / 12f, 0x000000));
+		// エンカウントの演出：白黒の点滅 → 横じまの帯が左右へ開いていく
+		if (ph == BattleSim.PH_INTRO && sim.phaseTicks() < 40) {
+			int pt = sim.phaseTicks();
+			if (pt < 12) {
+				g.fill(0, 0, V.W, V.H, (pt / 3) % 2 == 0 ? 0xFFFFFFFF : 0xFF000000);
+			} else {
+				float p = (pt - 12 + partial) / 28f;
+				int cover = Math.round(V.W * (1f - p * p));
+				for (int i = 0; i < 15; i++) {
+					if (i % 2 == 0) g.fill(0, i * 18, cover, i * 18 + 18, 0xFF000000);
+					else g.fill(V.W - cover, i * 18, V.W, i * 18 + 18, 0xFF000000);
+				}
+			}
+		}
 		if (ph == BattleSim.PH_END && !sim.result().equals("jigen")) g.fill(0, 0, V.W, V.H, 0xFF000000);
 		V.end(g);
 	}
@@ -208,7 +231,7 @@ public final class BattleView implements GameView {
 		}
 		if (ph == BattleSim.PH_MENU) {
 			win(g, 4, 194, 252, 72);
-			V.textS(g, font, "あなたは\nどうする？", 24, 208, INK, 1.5f);
+			V.textS(g, font, sim.retry() ? "どうする？\nコツ：ことわる が つよい！" : "あなたは\nどうする？", 24, 208, INK, 1.5f);
 			win(g, 258, 194, 218, 72);
 			String[] c = BattleSim.CMDS;
 			for (int i = 0; i < 4; i++) {
@@ -280,7 +303,13 @@ public final class BattleView implements GameView {
 	// ---------- ジゲンシンカ：四角いピクセルに崩れて手前に飛び散る ----------
 
 	private void drawShatter(GuiGraphicsExtractor g, Font font, float t, float partial) {
-		float lt = sim.phaseTicks() + partial;
+		float lt = sim.phaseTicks() + partial - BattleSim.JIGEN_PAUSE;
+		if (lt < 0f) {
+			// 最後の台詞のあとの間：画面は止まったまま
+			drawField(g, font, sim.tickCount() - sim.phaseTicks(), 0f);
+			drawUiFrozen(g, font);
+			return;
+		}
 		int cols = 20, rows = 12, ts = 24;
 		// 奥の虚空（暗い紫）
 		float v = Math.min(1f, lt / 80f);

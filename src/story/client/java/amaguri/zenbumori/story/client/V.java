@@ -67,6 +67,31 @@ final class V {
 		g.text(f, s, rx - f.width(s), y, argb, true);
 	}
 
+	/** 「遊び方」画面（キー入力で閉じる）。lines は操作、goal は目的、tip はコツ。 */
+	static void howto(GuiGraphicsExtractor g, Font f, String title, String[] lines, String goal, String tip, int ticks) {
+		g.fill(0, 0, V.W, V.H, 0xD0080A18);
+		frame(g, 50, 20, 380, 230, 0xF0141C38, 0xFFE8CF8A, 0xFF8A6A2A);
+		textS(g, f, "遊び方  " + title, 70, 32, 0xFFE8CF8A, 1.5f);
+		g.fill(66, 52, 414, 53, 0xFF8A6A2A);
+		int y = 62;
+		for (String l : lines) {
+			textS(g, f, l, 72, y, 0xFFFFFFFF, 1.1f);
+			y += 17;
+		}
+		y += 6;
+		textS(g, f, "もくてき", 72, y, 0xFFFFC870, 1.1f);
+		textS(g, f, goal, 128, y, 0xFFFFFFFF, 1.1f);
+		y += 20;
+		textS(g, f, "コツ", 72, y, 0xFF9CE8A8, 1.1f);
+		textS(g, f, tip, 128, y, 0xFFFFFFFF, 1.1f);
+		if ((ticks / 12) % 2 == 0 || ticks < 10) textC(g, f, "Z で はじめる", V.W / 2, 228, 0xFFE8CF8A);
+	}
+
+	/** 画面上の「もくてき」1 行。 */
+	static void goalLine(GuiGraphicsExtractor g, Font f, String s, int rx, int y) {
+		textRS(g, f, "もくてき  " + s, rx, y, 0xFFFFFFFF, 0.9f);
+	}
+
 	/** 拡大した文字（影なし・\n 対応）。 */
 	static void textS(GuiGraphicsExtractor g, Font f, String s, float x, float y, int argb, float scale) {
 		var pose = g.pose();

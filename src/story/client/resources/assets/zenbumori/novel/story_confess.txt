@@ -5,6 +5,7 @@
 @sfx minecraft:block.note_block.chime 1.0
 -: 夕焼けに染まる丘の上。
 -: 風にゆれる草の音だけが、ふたりの間を通りすぎていく。
+@howto novel
 @show center heroine_normal
 {NAME}: ……来てくれたのね。
 {NAME}: ここ、覚えてる？ 卵から生まれたわたしが、はじめて見た夕焼けの場所。
@@ -42,7 +43,7 @@
 {NAME}: それなのに……それなのに「タイプじゃないので」なの……？
 @endif
 @sfx minecraft:entity.villager.no 0.8
-@wait 30
+@wait 60
 -: 長い沈黙のあと、{NAME}はゆっくりと顔を上げた。
 @show center heroine_normal
 {NAME}: ……そう。
@@ -50,6 +51,7 @@
 @show center heroine_angry
 @sfx minecraft:entity.ender_dragon.growl 1.4
 {NAME}: それなら力尽くで振り向かせてやるわー！
+@wait 60
 @shake
 @flash
 @sfx minecraft:block.glass.break 0.7

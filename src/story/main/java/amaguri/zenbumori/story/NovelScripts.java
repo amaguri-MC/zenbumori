@@ -16,7 +16,7 @@ public final class NovelScripts {
 	public static final String PATH = "/assets/zenbumori/novel/";
 
 	public static final int BG = 1, SHOW = 2, HIDE = 3, SFX = 4, SHAKE = 5, FLASH = 6, WAIT = 7, SAY = 8, NARR = 9,
-		CHOICE = 10, IF = 11, ELSE = 12, ENDIF = 13, END = 14;
+		CHOICE = 10, IF = 11, ELSE = 12, ENDIF = 13, END = 14, HOWTO = 15;
 
 	/** 1 命令。a,b: 文字列、n: 数値（WAIT の tick・IF/ELSE の飛び先・SHOW の位置 0〜2）、f: ピッチ、opts: 選択肢。 */
 	public static final class Op {
@@ -251,6 +251,15 @@ public final class NovelScripts {
 				int open = stack.remove(stack.size() - 1);
 				Op o = new Op(ENDIF, ln);
 				sc.ops.get(open).n = sc.ops.size(); // IF は @endif へ、ELSE は @endif へ飛ぶ
+				sc.ops.add(o);
+			}
+			case "@howto" -> {
+				if (w.length != 1) {
+					sc.errors.add("行" + ln + ": @howto <遊び方の名前>");
+					return;
+				}
+				Op o = new Op(HOWTO, ln);
+				o.a = w[0];
 				sc.ops.add(o);
 			}
 			case "@end" -> sc.ops.add(new Op(END, ln));
