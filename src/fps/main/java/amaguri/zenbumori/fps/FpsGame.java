@@ -171,6 +171,13 @@ public final class FpsGame {
 		clearState();
 		server = s;
 		level = Stage.level(s);
+		// 前回の残り（再起動など）：実体を消し、塗りを元に戻す
+		try {
+			Actors.removeTag(s, "fps.");
+		} catch (RuntimeException e) {
+			Zenbumori.LOGGER.warn("fps: removeTag failed", e);
+		}
+		FpsPaint.restoreSaved(s, level);
 		if (level == null) {
 			Zenbumori.LOGGER.warn("fps: stage level missing");
 			return;
@@ -547,6 +554,7 @@ public final class FpsGame {
 			if (p.level() == level) players.add(p);
 		}
 		for (ServerPlayer p : players) playerTick(p, now);
+		if (now % 40 == 0) FpsPaint.flush(s);
 
 		switch (step) {
 			case JIGEN -> tickJigen(s, now);

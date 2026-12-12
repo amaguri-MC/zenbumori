@@ -1,5 +1,6 @@
 package amaguri.zenbumori.fps;
 
+import amaguri.zenbumori.Director;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -30,6 +32,8 @@ final class FpsPaint {
 	private static int total = 1;
 	private static int pink = 0;
 	private static int purple = 0;
+	private static boolean dirty = false;
+	private static int savedChunks = 0;
 
 	static void reset() {
 		OWNER.clear();
@@ -127,6 +131,7 @@ final class FpsPaint {
 				}
 			}
 		}
+		if (!targets.isEmpty()) dirty = true;
 		for (BlockPos p : targets) {
 			long key = p.asLong();
 			Byte cur = OWNER.get(key);
@@ -146,6 +151,58 @@ final class FpsPaint {
 		return changedFloor;
 	}
 
+	// ---------- 再起動対策：元のブロックを Director のテキストに保存する ----------
+
+	/** 変わっていたら保存（数 tick に 1 回呼ぶ）。位置と状態 ID を ; 区切りで、2 万字ごとに分ける。 */
+	static void flush(MinecraftServer s) {
+		if (!dirty || s == null) return;
+		dirty = false;
+		List<String> chunks = new ArrayList<>();
+		StringBuilder cur = new StringBuilder();
+		for (Map.Entry<Long, BlockState> e : ORIG.entrySet()) {
+			BlockPos p = BlockPos.of(e.getKey());
+			cur.append(p.getX()).append(',').append(p.getY()).append(',').append(p.getZ()).append(',').append(Block.getId(e.getValue())).append(';');
+			if (cur.length() > 20000) {
+				chunks.add(cur.toString());
+				cur.setLength(0);
+			}
+		}
+		if (cur.length() > 0) chunks.add(cur.toString());
+		for (int i = 0; i < chunks.size(); i++) Director.setText(s, "fps.paint." + i, chunks.get(i));
+		for (int i = chunks.size(); i < savedChunks; i++) Director.setText(s, "fps.paint." + i, "");
+		savedChunks = chunks.size();
+		Director.setText(s, "fps.paint.n", String.valueOf(savedChunks));
+	}
+
+	/** 前に保存されたまま残っている塗り（再起動など）を元に戻す。 */
+	static void restoreSaved(MinecraftServer s, ServerLevel lv) {
+		if (s == null) return;
+		int n = 0;
+		try {
+			String t = Director.text(s, "fps.paint.n");
+			n = t.isEmpty() ? 0 : Integer.parseInt(t);
+		} catch (NumberFormatException e) {
+			n = 0;
+		}
+		for (int i = 0; i < n; i++) {
+			String chunk = Director.text(s, "fps.paint." + i);
+			if (lv != null) {
+				for (String ent : chunk.split(";")) {
+					String[] f = ent.split(",");
+					if (f.length < 4) continue;
+					try {
+						lv.setBlock(new BlockPos(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2])),
+							Block.stateById(Integer.parseInt(f[3])), Block.UPDATE_CLIENTS);
+					} catch (RuntimeException ignored) {
+					}
+				}
+			}
+			Director.setText(s, "fps.paint." + i, "");
+		}
+		Director.setText(s, "fps.paint.n", "0");
+		savedChunks = 0;
+	}
+
 	/** 塗ったブロックを全部元に戻す。 */
 	static void restore(ServerLevel lv) {
 		if (lv != null) {
@@ -153,6 +210,8 @@ final class FpsPaint {
 				lv.setBlock(BlockPos.of(e.getKey()), e.getValue(), Block.UPDATE_CLIENTS);
 			}
 		}
+		if (lv != null) restoreSaved(lv.getServer(), null);
+		dirty = false;
 		reset();
 	}
 }
