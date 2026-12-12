@@ -1,5 +1,7 @@
 package amaguri.zenbumori.race;
 
+import amaguri.zenbumori.ActorEntity;
+import amaguri.zenbumori.Actors;
 import amaguri.zenbumori.ChapterLogic;
 import amaguri.zenbumori.Director;
 import amaguri.zenbumori.Stage;
@@ -109,6 +111,8 @@ public final class RaceLogic implements ChapterLogic {
 				e.discard();
 			}
 		}
+		Actors.removeTag(s, "race.");
+		cutActor = null;
 		racers.clear();
 		objs.clear();
 		chibi = null;
@@ -207,14 +211,7 @@ public final class RaceLogic implements ChapterLogic {
 			}
 			case RACE -> raceTick(s, lv, tr);
 			case WIN -> {
-				if (t == 50) {
-					Director.telop(s, "チビ", "くそー！こうなったら……ブンシンカ！", 0xFF4060, 80);
-					chibi.kart.playSound(SoundEvents.PUFFER_FISH_BLOW_UP, 2f, 0.6f);
-				}
-				if (t >= 140) {
-					Director.advance(s);
-					return;
-				}
+				if (cutscene(s, lv, (int) t)) return;
 			}
 			case LOSE -> {
 				if (t >= 100) {
@@ -340,6 +337,69 @@ public final class RaceLogic implements ChapterLogic {
 		Director.addFlag(s, "race.tries", 1);
 		Director.effect(s, "race.finish", "lose");
 		Director.telop(s, "チビに逃げられた…", "5秒後にもう一度！（チビが少し疲れてきた）", 0x9AB4FF, 90);
+	}
+
+	// ---------- 勝った後の演出：チビがカートを降りて震え、ジゲンタイカ（巨大化）→ 格ゲーへ（約 11 秒） ----------
+
+	static final int CUT_HOP = 40, CUT_SHOUT = 95, CUT_GROW = 125, CUT_GROW_END = 195, CUT_END = 225;
+	private ActorEntity cutActor;
+	private Vec3 cutBase;
+
+	/** 戻り値 true で章を進めた。 */
+	private boolean cutscene(MinecraftServer s, ServerLevel lv, int t) {
+		KartEntity ck = chibi.kart;
+		if (t == CUT_HOP && ck != null && ck.isAlive()) {
+			ck.setDriverSkin("");
+			Vec3 side = new Vec3(-ck.forward().z, 0, ck.forward().x);
+			cutBase = ck.position().add(side.scale(1.4));
+			ServerPlayer rep = Director.rep(s);
+			cutActor = Actors.spawn(lv, ck.position().add(0, 0.4, 0), ck.getYRot() + 90, rep == null ? "heroine" : "player:" + rep.getUUID(), "チビ", "race.chibi");
+			if (cutActor != null) {
+				cutActor.setActorScale(0.4);
+				cutActor.setDeltaMovement(side.scale(0.18).add(0, 0.42, 0));
+			}
+			sound(lv, ck.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 1.6f);
+			Director.effect(s, "race.cut", cutBase.x + "," + cutBase.y + "," + cutBase.z);
+		}
+		ActorEntity a = cutActor;
+		if (a != null && a.isAlive() && cutBase != null) {
+			if (t > CUT_HOP + 12) {
+				// 震える（その場で小刻みに）
+				double amp = t < CUT_GROW ? 0.05 : 0.02;
+				a.snapTo(cutBase.x + (rng.nextDouble() - 0.5) * amp * 2, cutBase.y, cutBase.z + (rng.nextDouble() - 0.5) * amp * 2,
+					a.getYRot(), 0);
+				a.setDeltaMovement(Vec3.ZERO);
+				if (t % 6 == 0) lv.sendParticles(ParticleTypes.SMOKE, cutBase.x, cutBase.y + 0.3, cutBase.z, 3, 0.2, 0.1, 0.2, 0.01);
+			}
+			if (t == CUT_HOP + 20) a.say("う……うう……", 40);
+			if (t == CUT_SHOUT) {
+				a.setActorPose(ActorEntity.POSE_ARMS_UP);
+				a.say("くそー！こうなったら……ジゲンタイカ！", 80);
+				Director.telop(s, "チビ", "くそー！こうなったら……ジゲンタイカ！", 0xFF4060, 70);
+				sound(lv, cutBase, SoundEvents.PUFFER_FISH_BLOW_UP, 2f, 0.6f);
+			}
+			if (t == CUT_GROW) {
+				Director.effect(s, "race.grow", String.valueOf((CUT_GROW_END - CUT_GROW) * 50));
+				sound(lv, cutBase, SoundEvents.WARDEN_SONIC_BOOM, 2f, 0.8f);
+				sound(lv, cutBase, SoundEvents.TOTEM_USE, 1.5f, 0.7f);
+			}
+			if (t >= CUT_GROW && t <= CUT_GROW_END) {
+				float k = (t - CUT_GROW) / (float) (CUT_GROW_END - CUT_GROW);
+				a.setActorScale(0.4 + 4.6 * k * k);
+				if (t % 10 == 0) {
+					sound(lv, cutBase, SoundEvents.GENERIC_EXPLODE, 1.5f, 0.45f + k * 0.2f);
+					Director.effect(s, "race.shake", "12");
+				}
+				lv.sendParticles(ParticleTypes.END_ROD, cutBase.x, cutBase.y + 1 + k * 4, cutBase.z, 4, 0.6 + k * 2, 0.6 + k * 3, 0.6 + k * 2, 0.08);
+				if (t % 5 == 0) lv.sendParticles(ParticleTypes.EXPLOSION, cutBase.x, cutBase.y, cutBase.z, 2, 1.5 + k * 2, 0.2, 1.5 + k * 2, 0);
+			}
+			if (t == CUT_GROW_END) sound(lv, cutBase, SoundEvents.RAVAGER_ROAR, 2f, 0.6f);
+		}
+		if (t >= CUT_END) {
+			Director.advance(s);
+			return true;
+		}
+		return false;
 	}
 
 	// ---------- チビの運転（サーバー） ----------

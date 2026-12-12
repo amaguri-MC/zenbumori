@@ -35,11 +35,13 @@ public final class RaceHud {
 	static int lastItem = 0;
 	static long itemPopMs = 0;
 	static int prevRoll = 0;
+	static long flashMs = 0;
 
 	static final int[] KART_COLORS = {0xDE2834, 0x1E62E2, 0x24B054, 0xFAC81E, 0xFA7A18, 0x8C40DC, 0xF060AA, 0x18BED2, 0xFF3048};
 
 	static void reset() {
 		st = "none";
+		flashMs = 0;
 		bigText = null;
 		lapText = null;
 		finish = null;
@@ -57,7 +59,10 @@ public final class RaceHud {
 			String k = kv.substring(0, i), v = kv.substring(i + 1);
 			try {
 				switch (k) {
-					case "st" -> st = v;
+					case "st" -> {
+						st = v;
+						if ("count".equals(v)) KartControl.cutReset();
+					}
 					case "lap" -> lap = Integer.parseInt(v);
 					case "rank" -> rank = Integer.parseInt(v);
 					case "n" -> count = Integer.parseInt(v);
@@ -128,6 +133,10 @@ public final class RaceHud {
 		Font font = mc.font;
 		int w = g.guiWidth(), h = g.guiHeight();
 		long now = System.currentTimeMillis();
+		if (KartControl.cutTarget != null) {
+			drawCut(g, font, w, h, now);
+			return;
+		}
 		drawLapTime(g, font, w);
 		drawRank(g, font, w);
 		drawItem(g, font, now);
@@ -282,6 +291,28 @@ public final class RaceHud {
 			int col = lv == 1 ? 0xFF3FA9FF : lv == 2 ? 0xFFFF8A1E : 0xFFC24BFF;
 			Draw.text(g, font, name, x + 100, y + 8, col, 1.1f);
 		}
+	}
+
+	/** 演出中：映画の黒帯・白い光・FINISH の残り。 */
+	private static void drawCut(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
+		float in = Mth.clamp((now - KartControl.cutStartMs) / 600f, 0f, 1f);
+		int bar = (int) (h * 0.12f * easeOut(in));
+		g.fill(0, 0, w, bar, 0xFF000000);
+		g.fill(0, h - bar, w, h, 0xFF000000);
+		float gk = KartControl.growK();
+		if (gk > 0 && gk < 1) {
+			// 光のにじみ（巨大化の間ずっと薄く）
+			int a = (int) (40 + 40 * Math.sin(now / 90.0));
+			g.fill(0, bar, w, h - bar, (a << 24) | 0xFFF4D0);
+		}
+		if (flashMs > 0) {
+			long age = now - flashMs;
+			if (age < 900) {
+				int a = (int) (255 * (1 - age / 900f));
+				g.fill(0, 0, w, h, (a << 24) | 0xFFFFFF);
+			}
+		}
+		if (gk >= 1) outlined(g, font, "ジゲンタイカ！", w / 2f, h * 0.7f, 3f, 0xFFFF4060, 0xFF141020);
 	}
 
 	// ---------- 小道具 ----------

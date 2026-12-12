@@ -30,7 +30,25 @@ public final class RaceClientInit {
 		ClientEffects.register("race.count", RaceHud::count);
 		ClientEffects.register("race.lap", RaceHud::lap);
 		ClientEffects.register("race.finish", RaceHud::finish);
-		ClientEffects.register("race.end", a -> RaceHud.reset());
+		ClientEffects.register("race.end", a -> {
+			RaceHud.reset();
+			KartControl.cutReset();
+		});
+		ClientEffects.register("race.cut", a -> {
+			String[] p = a.split(",");
+			try {
+				KartControl.cutTarget = new net.minecraft.world.phys.Vec3(Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]));
+				KartControl.cutStartMs = System.currentTimeMillis();
+			} catch (RuntimeException ignored) {
+			}
+		});
+		ClientEffects.register("race.grow", a -> {
+			KartControl.growStartMs = System.currentTimeMillis();
+			KartControl.growMs = Math.max(500, parse(a, 3500));
+			KartControl.shakeUntilMs = System.currentTimeMillis() + 900;
+			RaceHud.flashMs = System.currentTimeMillis();
+		});
+		ClientEffects.register("race.shake", a -> KartControl.shakeUntilMs = System.currentTimeMillis() + 600);
 		ClientEffects.register("race.spin", a -> KartControl.pendingSpin = parse(a, 30));
 		ClientEffects.register("race.boost", a -> {
 			KartControl.pendingBoost = parse(a, 40);

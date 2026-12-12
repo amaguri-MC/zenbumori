@@ -31,6 +31,21 @@ public final class KartControl {
 	static float camYaw;
 	static boolean camInit;
 	static double fovBoost;
+	// 勝った後の演出（チビの巨大化）：注目する位置・始まり・巨大化の始まりと長さ・揺れ
+	static Vec3 cutTarget;
+	static long cutStartMs, growStartMs, growMs = 3500, shakeUntilMs;
+
+	static void cutReset() {
+		cutTarget = null;
+		growStartMs = 0;
+		shakeUntilMs = 0;
+	}
+
+	/** 0..1：巨大化の進み。 */
+	static float growK() {
+		if (growStartMs == 0) return 0;
+		return (float) Mth.clamp((System.currentTimeMillis() - growStartMs) / (double) growMs, 0, 1);
+	}
 
 	/** 自分がカートに乗っている。 */
 	public static KartEntity myKart() {
@@ -158,6 +173,40 @@ public final class KartControl {
 		double y = pos.y + 2.3;
 		double lookY = pos.y + 0.9;
 		float pitch = (float) Math.toDegrees(Math.atan2(y - lookY, dist));
+		if (cutTarget != null) return cutCamera(pos);
 		return new double[] {x, y, z, camYaw, pitch};
+	}
+
+	/** 演出のカメラ：カートの側からチビを見る。巨大化が進むほど引いて上を見る。揺れつき。 */
+	private static double[] cutCamera(Vec3 kart) {
+		Vec3 t = cutTarget;
+		long now = System.currentTimeMillis();
+		float intro = (float) Mth.clamp((now - cutStartMs) / 1200.0, 0, 1);
+		float g = growK();
+		double dx = kart.x - t.x, dz = kart.z - t.z;
+		double l = Math.hypot(dx, dz);
+		if (l < 1e-3) {
+			dx = 1;
+			dz = 0;
+			l = 1;
+		}
+		dx /= l;
+		dz /= l;
+		// 近づいて（4.5）から、巨大化で大きく引く（〜16）
+		double dist = 9 - 4.5 * intro + 11.5 * g * g;
+		double h = 1.2 + 6.5 * g;
+		double cx = t.x + dx * dist, cz = t.z + dz * dist, cy = t.y + h;
+		double lookY = t.y + 0.5 + 7.0 * g * g;
+		if (now < shakeUntilMs) {
+			double amp = 0.25 * (shakeUntilMs - now) / 600.0;
+			cx += (Math.random() - 0.5) * amp;
+			cy += (Math.random() - 0.5) * amp;
+			cz += (Math.random() - 0.5) * amp;
+		}
+		double ddx = t.x - cx, ddz = t.z - cz;
+		float yaw = (float) Math.toDegrees(Math.atan2(-ddx, ddz));
+		float pitch = (float) Math.toDegrees(Math.atan2(cy - lookY, Math.hypot(ddx, ddz)));
+		camYaw = yaw;
+		return new double[] {cx, cy, cz, yaw, pitch};
 	}
 }
