@@ -5,6 +5,7 @@ import amaguri.zenbumori.ActorEntity;
 import amaguri.zenbumori.ChapterLogic;
 import amaguri.zenbumori.Director;
 import amaguri.zenbumori.Stage;
+import amaguri.zenbumori.card.CardDuel;
 import amaguri.zenbumori.chameleon.Chameleon;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -55,7 +56,7 @@ public final class HorrorLogic implements ChapterLogic {
 	static final double GHOST_PATROL_SPEED = 0.09;
 	static final double GHOST_CHASE_SPEED = 0.19;
 
-	private enum Phase { EXPLORE, HIDE_INTRO, HIDE, FINALE }
+	private enum Phase { EXPLORE, HIDE_INTRO, HIDE, DUEL_INTRO, DUEL, FINALE }
 
 	private static final class KeyEnt {
 		final int idx;
@@ -101,6 +102,11 @@ public final class HorrorLogic implements ChapterLogic {
 	private int keysGot = 0;
 	private final List<KeyEnt> keys = new ArrayList<>();
 	private boolean doorOpen = false;
+	private final List<KeyEnt> boxes = new ArrayList<>();
+	private int boxesGot = 0;
+	private Entity doorHit = null;
+	private int duelResult = -1;
+	private long duelCalledAt = 0;
 	private final List<BlockPos> clearedPos = new ArrayList<>();
 	private final List<BlockState> clearedStates = new ArrayList<>();
 
@@ -147,6 +153,7 @@ public final class HorrorLogic implements ChapterLogic {
 		if (lv != null) Spawns.sweep(lv);
 		Actors.removeTag(s, "horror.");
 		Director.setFlag(s, KEEP, 0);
+		Director.setFlag(s, "horror.boxes", 0);
 		Director.setGameModeAll(s, GameType.ADVENTURE);
 		Stage.tpAll(s, "mansion.spawn");
 		for (ServerPlayer p : Director.party(s)) checkpoint.put(p.getUUID(), 0);
@@ -154,6 +161,8 @@ public final class HorrorLogic implements ChapterLogic {
 		Director.telop(s, "呪いの館", "お札を3枚あつめて、奥へ", 0xCC2020, 70);
 		if (lv == null) return;
 		spawnKeys(lv);
+		spawnBoxes(lv);
+		doorHit = Spawns.interaction(lv, Stage.point("mansion.final_door").pos(), 2.6f, 3.2f);
 		spawnGates(lv);
 		spawnGhost(lv);
 	}
@@ -165,6 +174,10 @@ public final class HorrorLogic implements ChapterLogic {
 		hideDone = false;
 		keysGot = 0;
 		keys.clear();
+		boxes.clear();
+		boxesGot = 0;
+		doorHit = null;
+		duelResult = -1;
 		doorOpen = false;
 		clearedPos.clear();
 		clearedStates.clear();
@@ -196,7 +209,8 @@ public final class HorrorLogic implements ChapterLogic {
 	@Override
 	public void join(ServerPlayer p) {
 		p.setGameMode(GameType.ADVENTURE);
-		Stage.tp(p, respawnPoint(p));
+		Stage.Point rp = respawnPoint(p);
+		Stage.tp(p, rp.pos(), rp.yaw());
 	}
 
 	@Override
@@ -209,6 +223,8 @@ public final class HorrorLogic implements ChapterLogic {
 		boolean opened = doorOpen;
 		if (lv != null) Spawns.sweep(lv);
 		keys.clear();
+		boxes.clear();
+		doorHit = null;
 		gateEnts.clear();
 		popups.clear();
 		labels.clear();
@@ -248,6 +264,7 @@ public final class HorrorLogic implements ChapterLogic {
 		}
 
 		hideSequence(s, lv, ps, now);
+		duelSequence(s, now);
 		cham = Chameleon.isRunning() || phase == Phase.HIDE;
 
 		if (cham) {
@@ -302,6 +319,18 @@ public final class HorrorLogic implements ChapterLogic {
 
 	/** UseEntityCallback から：お札を右クリックした。 */
 	InteractionResult onUse(ServerPlayer p, Entity target) {
+		for (KeyEnt b : boxes) {
+			if (b.taken || (target != b.hit && target != b.item)) continue;
+			takeBox(p, b);
+			return InteractionResult.SUCCESS;
+		}
+		if (doorHit != null && target == doorHit) {
+			if (phase == Phase.EXPLORE && !doorOpen) {
+				if (keysGot < KEYS_NEEDED) p.sendSystemMessage(Component.literal("扉は閉ざされている…（お札 " + keysGot + "/" + KEYS_NEEDED + "）"), true);
+				else startDuel(p.level().getServer());
+			}
+			return InteractionResult.SUCCESS;
+		}
 		for (KeyEnt k : keys) {
 			if (k.taken || (target != k.hit && target != k.item)) continue;
 			if (phase != Phase.EXPLORE || Chameleon.isRunning()) return InteractionResult.SUCCESS;
@@ -333,7 +362,82 @@ public final class HorrorLogic implements ChapterLogic {
 			Director.telop(s, "かくれんぼしましょ…", "見つけたら、呪う…", 0xFF3030, 70);
 			Director.objective(s, "");
 		} else if (keysGot >= KEYS_NEEDED) {
-			openDoor(s, lv);
+			Director.telop(s, "お札が揃った", "最後の扉を調べよう", 0xFFD040, 60);
+			Director.objective(s, "最後の扉を調べろ");
+		}
+	}
+
+	private void spawnBoxes(ServerLevel lv) {
+		List<Stage.Point> pts = Stage.points("mansion.boxes");
+		Vec3 o = Stage.point("mansion.spawn").pos();
+		for (int i = 0; i < 10; i++) {
+			Vec3 base = i < pts.size() ? pts.get(i).pos() : o.add(-4 + (i % 5) * 2, 0, 4 + (i / 5) * 3);
+			Entity item = Spawns.glowItem(lv, base.add(0, 0.45, 0), "minecraft:chest", 0x7060A0, 0.7f);
+			Entity hit = Spawns.interaction(lv, base, 0.9f, 0.9f);
+			if (item != null || hit != null) boxes.add(new KeyEnt(i, item, hit));
+		}
+	}
+
+	private void takeBox(ServerPlayer p, KeyEnt b) {
+		MinecraftServer s = p.level().getServer();
+		ServerLevel lv = Stage.level(s);
+		b.taken = true;
+		Vec3 at = b.hit != null ? b.hit.position() : p.position();
+		if (b.item != null) b.item.discard();
+		if (b.hit != null) b.hit.discard();
+		boxesGot++;
+		Director.setFlag(s, "horror.boxes", boxesGot);
+		if (lv != null) {
+			lv.sendParticles(ParticleTypes.SOUL, at.x, at.y + 0.6, at.z, 10, 0.2, 0.3, 0.2, 0.02);
+			Spawns.sound(lv, at, "block.chest.open", SoundSource.PLAYERS, 0.6f, 0.5f);
+		}
+		p.sendSystemMessage(Component.literal("開かない箱を手に入れた（" + boxesGot + "/10）"), true);
+		p.sendSystemMessage(Component.literal("…開かない。"));
+	}
+
+	private void startDuel(MinecraftServer s) {
+		if (phase != Phase.EXPLORE || doorOpen) return;
+		ServerLevel lv = Stage.level(s);
+		phase = Phase.DUEL_INTRO;
+		phaseT0 = Director.chapterTicks();
+		Director.objective(s, "");
+		Stage.Point fd = Stage.point("mansion.final_door");
+		if (ghost == null || ghost.isRemoved()) spawnGhost(lv);
+		if (ghost != null) {
+			ServerPlayer rep = Director.rep(s);
+			Vec3 dir = rep == null ? new Vec3(0, 0, 1) : rep.position().subtract(fd.pos());
+			double l = Math.max(0.01, Math.sqrt(dir.x * dir.x + dir.z * dir.z));
+			ghost.snapTo(fd.pos().x + dir.x / l * 2.0, fd.pos().y, fd.pos().z + dir.z / l * 2.0, (float) Math.toDegrees(Math.atan2(-dir.x, dir.z)), 0f);
+			ghost.getNavigation().stop();
+			ghost.say("この扉を通りたければ…呪いのデッキで勝負よ", 120);
+		}
+		Director.telop(s, "この扉を通りたければ…", "呪いのデッキで勝負よ", 0xCC2020, 90);
+	}
+
+	private void duelSequence(MinecraftServer s, long now) {
+		if (phase == Phase.DUEL_INTRO) {
+			if (ghost != null && !ghost.isRemoved()) ghost.getNavigation().stop();
+			if (now - phaseT0 >= 100) {
+				phase = Phase.DUEL;
+				duelResult = -1;
+				duelCalledAt = now;
+				CardDuel.start(s, ok -> duelResult = ok ? 1 : 0);
+			}
+		} else if (phase == Phase.DUEL) {
+			int res = duelResult;
+			if (res < 0 && now - duelCalledAt > 40 && !CardDuel.isRunning()) res = 0;
+			if (res < 0) return;
+			phase = Phase.EXPLORE;
+			ghostStunUntil = now + 100;
+			ghostChaseUntil = 0;
+			ghostTarget = null;
+			ServerLevel lv = Stage.level(s);
+			if (res == 1) {
+				openDoor(s, lv);
+			} else {
+				Director.telop(s, "…まだよ", "もう一度、扉を調べて", 0xCC2020, 60);
+				Director.objective(s, "最後の扉を調べろ（再挑戦）");
+			}
 		}
 	}
 
@@ -353,6 +457,8 @@ public final class HorrorLogic implements ChapterLogic {
 	private void openDoor(MinecraftServer s, ServerLevel lv) {
 		if (doorOpen) return;
 		doorOpen = true;
+		if (doorHit != null) doorHit.discard();
+		doorHit = null;
 		Director.telop(s, "奥の扉が開いた…", "", 0xFFFFFF, 60);
 		Director.objective(s, "奥の部屋へ");
 		if (lv == null) return;
