@@ -283,19 +283,54 @@ public final class ShmupView implements GameView {
 		}
 	}
 
+	private static final String[] HEART = {
+		"..XXX...XXX..",
+		".XXXXX.XXXXX.",
+		"XXXXXXXXXXXXX",
+		"XXXXXXXXXXXXX",
+		"XXXXXXXXXXXXX",
+		".XXXXXXXXXXX.",
+		"..XXXXXXXXX..",
+		"...XXXXXXX...",
+		"....XXXXX....",
+		".....XXX.....",
+		"......X......"};
+
+	/** ハート型の機体（図形）。cx,cy は中心、u は 1 マスの大きさ。 */
+	private void heart(GuiGraphicsExtractor g, int cx, int cy, int u, int fill, int hi, int edge) {
+		int x0 = cx - 13 * u / 2, y0 = cy - 11 * u / 2;
+		for (int pass = 0; pass < 3; pass++) {
+			for (int r = 0; r < HEART.length; r++) {
+				for (int c = 0; c < 13; c++) {
+					if (HEART[r].charAt(c) != 'X') continue;
+					int x = x0 + c * u, y = y0 + r * u;
+					if (pass == 0) g.fill(x - 1, y - 1, x + u + 1, y + u + 1, edge);
+					else if (pass == 1) g.fill(x, y, x + u, y + u, (r < 3 && c < 6) ? hi : fill);
+				}
+			}
+		}
+	}
+
 	private void drawPlayer(GuiGraphicsExtractor g, Art.Tex sp, float partial) {
 		if (sim.bossState == 4 && sim.endT > 10) return;
-		if (sim.inv > 0 && sim.inv < 80 && (frame / 2) % 2 == 0) {
-			// 点滅
-		} else if (sp != null) {
-			int fr = sim.px < sim.prevPx - 0.1 ? 1 : sim.px > sim.prevPx + 0.1 ? 2 : 0;
-			int cx = (int) Math.round(sim.px), cy = (int) Math.round(sim.py);
-			Draw.region(g, sp, cx - 12, cy - 15, 24, 30, fr * 20 + 0, 0, 20, 24);
-		} else {
-			g.fill((int) sim.px - 6, (int) sim.py - 8, (int) sim.px + 6, (int) sim.py + 8, 0xFFFFA0C0);
+		int cx = (int) Math.round(sim.px), cy = (int) Math.round(sim.py);
+		boolean blink = sim.inv > 0 && sim.inv < 80 && (frame / 2) % 2 == 0;
+		if (!blink) {
+			// 噴射
+			int fl = 3 + (frame % 3) * 2;
+			g.fill(cx - 3, cy + 12, cx + 3, cy + 12 + fl, 0xFFFFE070);
+			g.fill(cx - 1, cy + 12, cx + 1, cy + 12 + fl + 2, 0xFFFFFFFF);
+			int tilt = sim.px < sim.prevPx - 0.1 ? -2 : sim.px > sim.prevPx + 0.1 ? 2 : 0;
+			heart(g, cx, cy, 2, 0xFFFF5C8C, 0xFFFF9CB8, 0xFF7A1840);
+			// 翼
+			g.fill(cx - 17 + tilt, cy - 2, cx - 13, cy + 3, 0xFFB8D8FF);
+			g.fill(cx + 13, cy - 2, cx + 17 + tilt, cy + 3, 0xFFB8D8FF);
+			// 操縦席の窓（ヒロインの顔）
+			g.fill(cx - 6, cy - 7, cx + 6, cy + 5, 0xFF305080);
+			g.fill(cx - 5, cy - 6, cx + 5, cy + 4, 0xFFD8F0FF);
+			amaguri.zenbumori.client.SkinPortrait.face(g, "heroine", cx - 4, cy - 5, 8);
 		}
 		if (sim.slow && sp != null) {
-			int cx = (int) Math.round(sim.px), cy = (int) Math.round(sim.py);
 			ring(g, cx, cy, 5, 0xFFFFFFFF);
 			Draw.region(g, sp, cx - 3, cy - 3, 7, 7, 96, 26, 5, 5);
 		}
@@ -319,7 +354,8 @@ public final class ShmupView implements GameView {
 		}
 		Art.Tex sp = Art.get("fight/shmup");
 		float bob = (float) Math.sin(frame * 0.12) * 2;
-		if (sp != null) Draw.region(g, sp, (int) (vw / 2 - 18), (int) (86 + bob), 36, 45, 0, 0, 20, 24);
+		Draw.box(g, (int) (vw / 2 - 20), (int) (84 + bob), 40, 40, 0xFFD8F0FF, 0xFFFFD070);
+		amaguri.zenbumori.client.SkinPortrait.face(g, "heroine", vw / 2 - 18, 86 + bob, 36);
 		Draw.centered(g, font, sim.heroine, vw / 2f, 140, 0xFFFFE0F0, 1.3f);
 		Draw.centered(g, font, "ヒロイン", vw / 2f, 154, 0xFFB090C0, 0.9f);
 		Draw.text(g, font, "POWER", x0 + 4, 176, 0xFFFFD070, 1f);
