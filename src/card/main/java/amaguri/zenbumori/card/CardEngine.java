@@ -82,7 +82,7 @@ public final class CardEngine {
 		new Def(24, "金縛り", TRAP, 2, 0, 0, 0, T_ATK_NEGATE, 0, C, "罠：相手の攻撃を無効にする。"),
 		new Def(25, "かごめかごめ", TRAP, 2, 0, 0, 0, T_SUMMON_DMG, 3, C, "罠：相手がモンスターを出したとき、それに3ダメージ。"),
 		new Def(26, "呪いの鏡", TRAP, 3, 0, 0, 0, T_SPELL_COUNTER, 0, R, "罠：相手の魔法を無効にする。"),
-		new Def(27, "呪ってやる", SPELL, 4, 0, 0, 0, S_CURSE_ALL, 2, R, "相手のモンスター全部と相手に2ダメージ。"),
+		new Def(27, "怨念の嵐", SPELL, 4, 0, 0, 0, S_CURSE_ALL, 2, R, "相手のモンスター全部と相手に2ダメージ。"),
 		new Def(28, "首なし武者", MON, 5, 5, 4, K_HASTE, F_NONE, 0, SR, "速攻"),
 		new Def(29, "がしゃどくろ", MON, 6, 6, 7, K_GUARD, F_NONE, 0, SR, "守護"),
 		new Def(30, "亡霊の怨念", MON, 7, 7, 7, 0, F_SUM_AOE, 2, CR, "出たとき、相手のモンスター全部に2ダメージ。"),

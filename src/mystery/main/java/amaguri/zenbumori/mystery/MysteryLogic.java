@@ -123,7 +123,7 @@ public final class MysteryLogic implements ChapterLogic {
 			Director.telop(s, "推理パート", "証拠を集めて、聞き込みをしよう", 0xFFC83C, 70);
 			for (ServerPlayer p : Director.party(s)) {
 				p.sendSystemMessage(Component.literal("【調べかた】台の上の物・人物・倒れている人を右クリックで調べる。証拠は右上の「証拠ファイル」に入る。"));
-				p.sendSystemMessage(Component.literal("【法廷】◀▶:証言をめくる　X:ゆさぶる　C/Z長押し:証拠ファイルを開いてつきつける。最後は後ろの分身を右クリックで指名。"));
+				p.sendSystemMessage(Component.literal("【法廷】◀▶:証言をめくる　X:ゆさぶる　C/Z長押し:証拠ファイルを開いてつきつける。最後は犯人だと思う人物を右クリックで指名。"));
 			}
 			say(s, "調べましょう。", 80);
 		});
@@ -284,6 +284,17 @@ public final class MysteryLogic implements ChapterLogic {
 		int x = (int) Math.floor(p.x), z = (int) Math.floor(p.z);
 		int y = (int) Math.floor(p.y);
 		int guard = 0;
+		int y0 = y;
+		if (!lv.getBlockState(m.set(x, y, z)).isAir() || !lv.getBlockState(m.set(x, y + 1, z)).isAir()) {
+			search:
+			for (int r = 1; r <= 3; r++) for (int dy = 0; dy <= 2; dy++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+				if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+				if (lv.getBlockState(m.set(x + dx, y0 + dy, z + dz)).isAir() && lv.getBlockState(m.set(x + dx, y0 + dy + 1, z + dz)).isAir()) {
+					x += dx; z += dz; y = y0 + dy;
+					break search;
+				}
+			}
+		}
 		while (guard++ < 8 && (!lv.getBlockState(m.set(x, y, z)).isAir() || !lv.getBlockState(m.set(x, y + 1, z)).isAir())) y++;
 		int lowest = y - 5;
 		while (y > lowest && lv.getBlockState(m.set(x, y - 1, z)).isAir()) y--;
@@ -588,12 +599,12 @@ public final class MysteryLogic implements ChapterLogic {
 		phase = 4;
 		pickLife = life <= 0 ? 5 : Math.min(5, life);
 		lastPickAt = 0;
-		Director.objective(s, "針を持った分身を、右クリックで指名しよう");
+		Director.objective(s, "犯人を、右クリックで指名しよう");
 		ActorEntity n = needleClone(s);
 		if (n != null) n.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_NUGGET));
 		syncHud(s);
-		Director.telop(s, "事件の犯人を指名してください。", "後ろの分身の中から、針を持った 1 体を右クリック", 0xFFC83C, 120);
-		say(s, "分身たちは、あなたの後ろにいます。針を持った 1 体を見つけてください。", 160);
+		Director.telop(s, "事件の犯人を指名してください。", "犯人だと思う人物を右クリック", 0xFFC83C, 120);
+		say(s, "犯人だと思う人物を、右クリックで指名してください。", 160);
 	}
 
 	private static ActorEntity needleClone(MinecraftServer s) {
@@ -639,7 +650,7 @@ public final class MysteryLogic implements ChapterLogic {
 		lastPickAt = now;
 		String tag = actor.tag();
 		if (tag.equals("mystery.detective")) {
-			actor.say("針を持った分身を、右クリックで指名してください。", 100);
+			actor.say("犯人だと思う人物を、右クリックで指名してください。", 100);
 			return;
 		}
 		if (tag.equals("mystery.clone_needle")) {

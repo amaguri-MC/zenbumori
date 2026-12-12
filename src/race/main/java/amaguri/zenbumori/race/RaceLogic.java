@@ -228,7 +228,7 @@ public final class RaceLogic implements ChapterLogic {
 			}
 			case LOSE -> {
 				// LOSE のあと 2.5 秒の間 → テロップ → もう一度
-				if (t == 50) Director.telop(s, "チビに逃げられた…", "もう一度！（チビが少し疲れてきた）", 0x9AB4FF, 80);
+				if (t == 50) Director.telop(s, "チビに逃げられた…", "もう一度！", 0x9AB4FF, 80);
 				if (t >= 150) {
 					cleanup(s);
 					setup(s);

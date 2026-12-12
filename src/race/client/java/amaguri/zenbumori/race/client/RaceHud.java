@@ -201,7 +201,7 @@ public final class RaceHud {
 		}
 		if ("count".equals(st) && bigText == null) {
 			centeredBand(g, font, w, h / 2 - 60, "チビ を追いかけろ！", 0xFFFFFFFF, 2f);
-			if (tries > 0) centeredBand(g, font, w, h / 2 - 34, "挑戦 " + (tries + 1) + " 回目（チビ 少しおそくなった）", 0xFFB8D0FF, 1.2f);
+			if (tries > 0) centeredBand(g, font, w, h / 2 - 34, "挑戦 " + (tries + 1) + " 回目", 0xFFB8D0FF, 1.2f);
 		}
 		// 周回の知らせ
 		if (lapText != null) {

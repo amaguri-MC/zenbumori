@@ -424,6 +424,21 @@ public final class HorrorLogic implements ChapterLogic {
 				break;
 			}
 		}
+		List<Stage.Point> box = Stage.points("mansion.hide_door_box");
+		if (box.size() >= 2) {
+			BlockPos a = box.get(0).block(), b = box.get(1).block();
+			for (int x = Math.min(a.getX(), b.getX()); x <= Math.max(a.getX(), b.getX()); x++)
+				for (int y = Math.min(a.getY(), b.getY()); y <= Math.max(a.getY(), b.getY()); y++)
+					for (int z = Math.min(a.getZ(), b.getZ()); z <= Math.max(a.getZ(), b.getZ()); z++) {
+						BlockPos c = new BlockPos(x, y, z);
+						BlockState st = lv.getBlockState(c);
+						if (st.isAir()) continue;
+						hidePos.add(c);
+						hideStates.add(st);
+						lv.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+					}
+			found = null;
+		}
 		if (found != null) {
 			Block target = lv.getBlockState(found).getBlock();
 			Set<BlockPos> seen = new HashSet<>();
@@ -592,6 +607,21 @@ public final class HorrorLogic implements ChapterLogic {
 				found = t;
 				break;
 			}
+		}
+		List<Stage.Point> box = Stage.points("mansion.hide_door_box");
+		if (box.size() >= 2) {
+			BlockPos a = box.get(0).block(), b = box.get(1).block();
+			for (int x = Math.min(a.getX(), b.getX()); x <= Math.max(a.getX(), b.getX()); x++)
+				for (int y = Math.min(a.getY(), b.getY()); y <= Math.max(a.getY(), b.getY()); y++)
+					for (int z = Math.min(a.getZ(), b.getZ()); z <= Math.max(a.getZ(), b.getZ()); z++) {
+						BlockPos c = new BlockPos(x, y, z);
+						BlockState st = lv.getBlockState(c);
+						if (st.isAir()) continue;
+						hidePos.add(c);
+						hideStates.add(st);
+						lv.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+					}
+			found = null;
 		}
 		if (found != null) {
 			Block target = lv.getBlockState(found).getBlock();
@@ -1319,8 +1349,7 @@ public final class HorrorLogic implements ChapterLogic {
 			Director.telop(s, "…" + Director.heroineName(s) + "が、倒れている", "", 0xFFFFFF, 80);
 		}
 		if (!finaleDetective && t >= 110) {
-			finaleDetective = true;
-			Actors.spawn(s, Stage.point("mansion.detective"), "detective", "探偵シャロン", "horror.detective");
+			finaleDetective = true; // 探偵は MYSTERY の冒頭「死んでる…!?」の後で出す
 		}
 		if (t >= 130) {
 			Director.setFlag(s, KEEP, 1);
