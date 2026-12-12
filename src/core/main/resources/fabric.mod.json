@@ -18,6 +18,7 @@
 		],
 		"fabric-gametest": [
 			"amaguri.zenbumori.CoreTests",
+			"amaguri.zenbumori.card.CardTests",
 			"amaguri.zenbumori.chameleon.ChameleonTests",
 			"amaguri.zenbumori.farm.FarmTests",
 			"amaguri.zenbumori.fight.FightTests",
