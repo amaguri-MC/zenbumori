@@ -239,7 +239,10 @@ public final class MysteryLogic implements ChapterLogic {
 	private static void hideClones(MinecraftServer s, boolean hide) {
 		for (ActorEntity a : Actors.find(s, "mystery.clone")) {
 			a.setInvisible(hide);
-			if (hide) a.setCustomNameVisible(false);
+			if (hide) {
+				a.setCustomName(null);
+				a.setCustomNameVisible(false);
+			}
 		}
 	}
 
@@ -427,7 +430,6 @@ public final class MysteryLogic implements ChapterLogic {
 			case "mystery.merchant" -> interview(s, p, "garan", 2);
 			case "mystery.assistant" -> interview(s, p, "watson", 4);
 			case "mystery.detective" -> detectiveTalk(s, p, actor);
-			case "mystery.clone", "mystery.clone_needle" -> actor.say("…", 30);
 			case "mystery.body" -> collect(s, p, 7);
 			default -> {
 			}
@@ -620,7 +622,10 @@ public final class MysteryLogic implements ChapterLogic {
 		ActorEntity n = needleClone(s);
 		hideClones(s, false);
 		lineUpFront(s);
-		if (n != null) n.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_NUGGET));
+		if (n != null) {
+			n.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.END_ROD));
+			n.setActorPose(ActorEntity.POSE_ARMS_UP);
+		}
 		syncHud(s);
 		Director.telop(s, "事件の犯人を指名してください。", "犯人だと思う人物を右クリック", 0xFFC83C, 120);
 		say(s, "犯人だと思う人物を、右クリックで指名してください。", 160);
@@ -654,22 +659,64 @@ public final class MysteryLogic implements ChapterLogic {
 		double yaw = Math.toRadians(rep.getYRot());
 		Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 		Vec3 right = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
+		ServerLevel lv = Stage.level(s);
+		List<Vec3> used = new ArrayList<>();
 		int idx = 0;
-		for (int row = 0; idx < all.size(); row++) {
+		for (int row = 0; idx < all.size() && row < 12; row++) {
 			double r = 2.6 + row * 0.9;
 			int n = Math.max(3, (int) Math.floor(r * Math.toRadians(150) / 0.65));
 			for (int k = 0; k < n && idx < all.size(); k++, idx++) {
-				double ang = n == 1 ? 0 : Math.toRadians(-75 + 150.0 * k / (n - 1));
+				double ang = Math.toRadians(-75 + 150.0 * k / (n - 1));
 				Vec3 dir = fwd.scale(Math.cos(ang)).add(right.scale(Math.sin(ang)));
 				Vec3 t = rep.position().add(dir.scale(r));
+				Vec3 spot = findSpot(lv, t.x, rep.getY(), t.z, used);
 				ActorEntity a = all.get(idx);
 				a.getNavigation().stop();
-				float face = (float) Math.toDegrees(Math.atan2(t.x - rep.getX(), rep.getZ() - t.z));
-				a.snapTo(t.x, rep.getY(), t.z, face, 0f);
+				if (spot == null) spot = findSpot(lv, rep.getX() + fwd.x * 1.6, rep.getY(), rep.getZ() + fwd.z * 1.6, new ArrayList<>());
+				if (spot == null) spot = rep.position().add(fwd.scale(1.6));
+				used.add(spot);
+				float face = (float) Math.toDegrees(Math.atan2(-(rep.getX() - spot.x), rep.getZ() - spot.z));
+				a.snapTo(spot.x, spot.y, spot.z, face, 0f);
 				a.setYHeadRot(face);
 				a.setYBodyRot(face);
 			}
 		}
+		// 並べきれなかった分は、代表者の足元の近くの空いた所へ
+		for (; idx < all.size(); idx++) {
+			Vec3 spot = findSpot(lv, rep.getX(), rep.getY(), rep.getZ(), used);
+			if (spot == null) spot = rep.position();
+			used.add(spot);
+			all.get(idx).snapTo(spot.x, spot.y, spot.z, 0f, 0f);
+		}
+	}
+
+	/** (x,y,z) の近くで、足元が床・足と頭の 2 マスが空いていて、ほかの分身と重ならない所を探す（無ければ null）。 */
+	private static Vec3 findSpot(ServerLevel lv, double x, double y, double z, List<Vec3> used) {
+		double[][] ring = {{0, 0}, {0.6, 0}, {-0.6, 0}, {0, 0.6}, {0, -0.6}, {1.1, 0}, {-1.1, 0}, {0, 1.1}, {0, -1.1}, {0.8, 0.8}, {-0.8, 0.8}, {0.8, -0.8}, {-0.8, -0.8}};
+		for (double[] o : ring) {
+			double px = x + o[0], pz = z + o[1];
+			Double fy = floorAt(lv, px, y, pz);
+			if (fy == null) continue;
+			boolean clash = false;
+			for (Vec3 u : used) if (Math.abs(u.x - px) < 0.5 && Math.abs(u.z - pz) < 0.5) clash = true;
+			if (!clash) return new Vec3(px, fy, pz);
+		}
+		return null;
+	}
+
+	/** その場所の足元の高さ（床の上面）。空きが無ければ null。基準の高さの上下 2 マスまで見る。 */
+	private static Double floorAt(ServerLevel lv, double x, double y, double z) {
+		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+		int base = (int) Math.floor(y);
+		for (int dy : new int[] {0, 1, -1, 2, -2}) {
+			int fy = base + dy;
+			boolean below = !lv.getBlockState(m.set(bx, fy - 1, bz)).getCollisionShape(lv, m).isEmpty();
+			boolean feet = lv.getBlockState(m.set(bx, fy, bz)).getCollisionShape(lv, m).isEmpty();
+			boolean head = lv.getBlockState(m.set(bx, fy + 1, bz)).getCollisionShape(lv, m).isEmpty();
+			if (below && feet && head) return (double) fy;
+		}
+		return null;
 	}
 
 	private static void pickClick(MinecraftServer s, ServerPlayer p, ActorEntity actor) {
