@@ -214,7 +214,9 @@ public final class RaceLogic implements ChapterLogic {
 				if (cutscene(s, lv, (int) t)) return;
 			}
 			case LOSE -> {
-				if (t >= 100) {
+				// LOSE のあと 2.5 秒の間 → テロップ → もう一度
+				if (t == 50) Director.telop(s, "チビに逃げられた…", "もう一度！（チビが少し疲れてきた）", 0x9AB4FF, 80);
+				if (t >= 150) {
 					cleanup(s);
 					setup(s);
 					return;
@@ -336,12 +338,12 @@ public final class RaceLogic implements ChapterLogic {
 		forKarts(k -> k.setLocked(true));
 		Director.addFlag(s, "race.tries", 1);
 		Director.effect(s, "race.finish", "lose");
-		Director.telop(s, "チビに逃げられた…", "5秒後にもう一度！（チビが少し疲れてきた）", 0x9AB4FF, 90);
 	}
 
-	// ---------- 勝った後の演出：チビがカートを降りて震え、ジゲンタイカ（巨大化）→ 格ゲーへ（約 11 秒） ----------
+	// ---------- 勝った後の演出：チビがカートを降りて震え、キョダイマックス（巨大化）→ 格ゲーへ ----------
 
-	static final int CUT_HOP = 40, CUT_SHOUT = 95, CUT_GROW = 125, CUT_GROW_END = 195, CUT_END = 225;
+	// FINISH のあと 3 秒の間 → 降りる → 震える → 叫ぶ → 2.5 秒の間 → 巨大化 3 秒 → 3 秒の止め → 格ゲーへ（約 14 秒）
+	static final int CUT_HOP = 60, CUT_SHOUT = 110, CUT_GROW = 160, CUT_GROW_END = 220, CUT_END = 280;
 	private ActorEntity cutActor;
 	private Vec3 cutBase;
 
@@ -374,8 +376,8 @@ public final class RaceLogic implements ChapterLogic {
 			if (t == CUT_HOP + 20) a.say("う……うう……", 40);
 			if (t == CUT_SHOUT) {
 				a.setActorPose(ActorEntity.POSE_ARMS_UP);
-				a.say("くそー！こうなったら……ジゲンタイカ！", 80);
-				Director.telop(s, "チビ", "くそー！こうなったら……ジゲンタイカ！", 0xFF4060, 70);
+				a.say("くそー！こうなったら……キョダイマックス！", 80);
+				Director.telop(s, "チビ", "くそー！こうなったら……キョダイマックス！", 0xFF4060, 70);
 				sound(lv, cutBase, SoundEvents.PUFFER_FISH_BLOW_UP, 2f, 0.6f);
 			}
 			if (t == CUT_GROW) {

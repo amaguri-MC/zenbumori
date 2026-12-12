@@ -312,7 +312,7 @@ public final class RaceHud {
 				g.fill(0, 0, w, h, (a << 24) | 0xFFFFFF);
 			}
 		}
-		if (gk >= 1) outlined(g, font, "ジゲンタイカ！", w / 2f, h * 0.7f, 3f, 0xFFFF4060, 0xFF141020);
+		if (gk >= 1) outlined(g, font, "キョダイマックス！", w / 2f, h * 0.7f, 3f, 0xFFFF4060, 0xFF141020);
 	}
 
 	// ---------- 小道具 ----------
