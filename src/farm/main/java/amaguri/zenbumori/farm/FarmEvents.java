@@ -62,6 +62,7 @@ final class FarmEvents {
 		boolean crop = Farming.isCrop(st);
 		BlockPos base = crop ? pos.below() : pos;
 		if (held == FarmItems.HOE) {
+			FarmHints.once(sp, "hoe", "クワ：土を右クリックで 3×3 をまとめて耕す。耕した土に種をまこう（Shift+右クリックで元に戻せる）");
 			if (sp.isShiftKeyDown() && (Farming.isSoil(lv.getBlockState(base)) || crop)) {
 				Farming.dig(lv, base);
 				return InteractionResult.SUCCESS_SERVER;
@@ -75,6 +76,7 @@ final class FarmEvents {
 			return InteractionResult.SUCCESS_SERVER;
 		}
 		if (held == FarmItems.WATERING_CAN) {
+			FarmHints.once(sp, "can", "じょうろ：種をまいた土に右クリックで水をやる。水をやると約40秒で育つよ（収穫したら土は乾く）");
 			if (!Farming.isSoil(lv.getBlockState(base))) {
 				sp.sendOverlayMessage(Component.literal("耕した土に水をかけよう"));
 			} else {
@@ -84,6 +86,7 @@ final class FarmEvents {
 		}
 		int seed = FarmItems.seedKind(sp.getMainHandItem());
 		if (seed >= 0) {
+			FarmHints.once(sp, "seed", "種：耕した土に右クリックでまける。まいたら、じょうろで水をやろう");
 			if (crop) return InteractionResult.PASS;
 			if (!Farming.isSoil(st)) {
 				sp.sendOverlayMessage(Component.literal("耕した土に種をまこう（クワで耕す）"));

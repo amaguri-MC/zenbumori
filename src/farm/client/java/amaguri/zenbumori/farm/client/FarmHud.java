@@ -96,7 +96,8 @@ final class FarmHud {
 		g.fill(x + 2, y + ph - 2, x + 2 + bw, y + ph, 0xFFD9B777);
 		int fill = Math.min(bw, (int) ((long) bw * shownGold / Math.max(1, goal)));
 		g.fill(x + 2, y + ph - 2, x + 2 + fill, y + ph, 0xFF7BC043);
-		Draw.text(g, font, "もくひょう " + goal + "G", x + pw - 4 - font.width("もくひょう " + goal + "G") * 0.8f * 1f, y + ph + 6, 0xFFFFFFFF, 0.8f);
+		String goalText = "目標 " + String.format("%,d", shownGold) + " / " + String.format("%,d", goal) + "G を出荷で稼ごう";
+		Draw.text(g, font, goalText, x + pw - 2 - font.width(goalText) * 0.8f, y + ph + 6, 0xFFFFFFFF, 0.8f);
 		// +80G の演出
 		POPS.removeIf(p -> now - p[1] > 1600);
 		for (long[] p : POPS) {

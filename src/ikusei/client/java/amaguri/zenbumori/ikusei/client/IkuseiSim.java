@@ -3,6 +3,7 @@ package amaguri.zenbumori.ikusei.client;
 import amaguri.zenbumori.client.game.GameArgs;
 import amaguri.zenbumori.client.game.GameSim;
 import amaguri.zenbumori.client.game.In;
+import amaguri.zenbumori.farm.client.HelpGate;
 import amaguri.zenbumori.ikusei.IkuseiRules;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -99,8 +100,15 @@ public final class IkuseiSim implements GameSim {
 
 	private boolean done;
 
+	// ---- 初出ヒント（同じものは 2 回出さない。キーを押すまで閉じない） ----
+	private static final int H_MEAL = 1, H_PLAY = 2, H_BATH = 4, H_SLEEP = 8, H_POOP = 16;
+	public int hintSeen;
+	/** 開始時の「遊び方」画面（開いている間は sim を進めない）。 */
+	public final HelpGate gate = new HelpGate();
+
 	@Override
 	public void init(long seed, Map<String, String> args) {
+		gate.init(args);
 		rng = new SplittableRandom(seed);
 		name = GameArgs.s(args, "name", "タマコ");
 		if (name.isEmpty()) name = "タマコ";
@@ -118,6 +126,14 @@ public final class IkuseiSim implements GameSim {
 	private void sfx(int k) {
 		sfxSeq++;
 		sfxKind = k;
+	}
+
+	/** まだ見ていないヒントなら、メッセージを出して true（back はメッセージを閉じたあとのモード）。 */
+	private boolean hint(int bit, String text, int back) {
+		if ((hintSeen & bit) != 0) return false;
+		hintSeen |= bit;
+		say(text, 100000, back);
+		return true;
 	}
 
 	private void setMode(int m) {
@@ -156,6 +172,11 @@ public final class IkuseiSim implements GameSim {
 	@Override
 	public void tick(int input) {
 		if (done) return;
+		if (gate.open) {
+			gate.tick(input);
+			return;
+		}
+		input = gate.filter(input);
 		int pr = In.pressed(input, prev);
 		prev = input;
 		lastInput = input;
@@ -277,6 +298,7 @@ public final class IkuseiSim implements GameSim {
 
 	// ---------------- メニュー ----------------
 	private void menu(int pr) {
+		if (poops > 0 && hint(H_POOP, "うんちが でた！\nほうっておくと\nごきげんが さがる\nおふろで きれいに\nしてあげよう", M_MENU)) return;
 		if (In.has(pr, In.LEFT)) {
 			sel = (sel + MENU_ITEMS - 1) % MENU_ITEMS;
 			sfx(S_MOVE);
@@ -303,9 +325,13 @@ public final class IkuseiSim implements GameSim {
 				} else {
 					mealSel = 0;
 					setMode(M_MEAL);
+					hint(H_MEAL, "ごはんは\nおんがくゲーム！\n← ↓ ↑ → を\nおんぷが ラインに\nかさなる ときに\nおそう", M_MEAL);
 				}
 			}
-			case 1 -> startPlay();
+			case 1 -> {
+				startPlay();
+				hint(H_PLAY, "あそぶ：ペットが\nちらっと みた\nほうを ← → で\nえらぼう！\n5かい しょうぶ", M_PLAY);
+			}
 			case 2 -> {
 				if (poops == 0 && mood > 300) {
 					sfx(S_NG);
@@ -316,11 +342,13 @@ public final class IkuseiSim implements GameSim {
 					bathT = 0;
 					bathNeed = 8 + 4 * poops;
 					setMode(M_BATH);
+					hint(H_BATH, "おふろ：\n← → を こうごに\nおして ごしごし\nあらおう", M_BATH);
 				}
 			}
 			case 3 -> {
 				sleepT = 0;
 				setMode(M_SLEEP);
+				hint(H_SLEEP, "ねると ごきげんが\nもどるよ。\nX で おきる", M_SLEEP);
 			}
 			case 4 -> setMode(M_STATUS);
 			case 5 -> {
@@ -616,6 +644,8 @@ public final class IkuseiSim implements GameSim {
 	@Override
 	public long stateHash() {
 		long h = t;
+		h = h * 31 + gate.hash();
+		h = h * 31 + hintSeen;
 		h = h * 31 + mode;
 		h = h * 31 + prog;
 		h = h * 31 + hunger;

@@ -19,6 +19,15 @@ public final class EggView implements GameView {
 
 	@Override
 	public void render(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
+		renderGame(g, font, w, h, partial);
+		if (sim.gate.open) {
+			amaguri.zenbumori.farm.client.HelpCard.render(g, font, w, h, amaguri.zenbumori.farm.client.HelpPages.of("egg", null), sim.gate.shortMode, sim.gate.t);
+		} else {
+			amaguri.zenbumori.farm.client.HelpCard.objective(g, font, w, 2, "もくてき：ひだり・みぎ を こうごに れんだして あたためよう（" + Math.min(100, sim.heat * 100 / EggSim.HEAT_MAX) + "%）");
+		}
+	}
+
+	private void renderGame(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
 		int t = sim.t;
 		Lcd.background(g, w, h, t);
 		Lcd.help(g, font, w, h, "そうさ", new String[] {"A / ←  ひだりボタン", "D / →  みぎボタン", "Z  まんなかボタン", "", "ひだり みぎ こうごに", "れんだして あたためよう"});

@@ -48,6 +48,15 @@ public final class SuikaView implements GameView {
 
 	@Override
 	public void render(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
+		renderGame(g, font, w, h, partial);
+		if (sim.gate.open) {
+			amaguri.zenbumori.farm.client.HelpCard.render(g, font, w, h, amaguri.zenbumori.farm.client.HelpPages.of("suika", null), sim.gate.shortMode, sim.gate.t);
+		} else {
+			amaguri.zenbumori.farm.client.HelpCard.objective(g, font, w, 2, "目的：同じ作物を合体させて黄金カブを作ろう（スコア " + sim.score + "）");
+		}
+	}
+
+	private void renderGame(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
 		// 背景：麻袋の布目
 		g.fill(0, 0, w, h, 0xFFCDB68A);
 		for (int y = 0; y < h; y += 6) g.fill(0, y, w, y + 1, 0xFFC2AA7C);

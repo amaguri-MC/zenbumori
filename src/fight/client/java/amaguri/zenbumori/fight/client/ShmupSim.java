@@ -3,6 +3,7 @@ package amaguri.zenbumori.fight.client;
 import amaguri.zenbumori.client.game.GameArgs;
 import amaguri.zenbumori.client.game.GameSim;
 import amaguri.zenbumori.client.game.In;
+import amaguri.zenbumori.farm.client.HelpGate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -98,6 +99,8 @@ public final class ShmupSim implements GameSim {
 
 	private SplittableRandom rng = new SplittableRandom(1);
 	private boolean finished;
+	/** 開始時の「遊び方」画面（開いている間は sim を進めない）。 */
+	public final HelpGate gate = new HelpGate();
 	private int spawnIdx;
 	private int prevInput;
 	private int shotT;
@@ -108,6 +111,7 @@ public final class ShmupSim implements GameSim {
 
 	@Override
 	public void init(long seed, Map<String, String> args) {
+		gate.init(args);
 		rng = new SplittableRandom(seed);
 		heroine = GameArgs.s(args, "name", "たまご");
 		player = GameArgs.s(args, "player", "あなた");
@@ -182,6 +186,7 @@ public final class ShmupSim implements GameSim {
 	@Override
 	public long stateHash() {
 		long h = 7;
+		h = h * 31 + gate.hash();
 		h = h * 31 + t;
 		h = h * 31 + score;
 		h = h * 31 + Math.round(px * 16) + Math.round(py * 16) * 3;
@@ -220,6 +225,11 @@ public final class ShmupSim implements GameSim {
 	@Override
 	public void tick(int input) {
 		evN = 0;
+		if (gate.open) {
+			gate.tick(input);
+			return;
+		}
+		input = gate.filter(input);
 		int pressed = In.pressed(input, prevInput);
 		prevInput = input;
 		if (finished) return;

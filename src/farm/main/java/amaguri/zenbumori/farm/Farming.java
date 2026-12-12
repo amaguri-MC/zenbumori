@@ -137,7 +137,10 @@ public final class Farming {
 				n++;
 			}
 		}
-		if (n > 0) sound(lv, center, SoundEvents.CROP_BREAK, 0.9F, 1.2F);
+		if (n > 0) {
+			sound(lv, center, SoundEvents.CROP_BREAK, 0.9F, 1.2F);
+			FarmHints.once(sp, "harvest", "収穫した作物は持ち物に入る。出荷箱を右クリックで売ろう。スイカは1個80Gでいちばん高いよ");
+		}
 		return n;
 	}
 

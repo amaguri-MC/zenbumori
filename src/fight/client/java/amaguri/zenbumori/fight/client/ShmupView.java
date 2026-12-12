@@ -107,6 +107,15 @@ public final class ShmupView implements GameView {
 
 	@Override
 	public void render(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
+		renderGame(g, font, w, h, partial);
+		if (sim.gate.open) {
+			amaguri.zenbumori.farm.client.HelpCard.render(g, font, w, h, amaguri.zenbumori.farm.client.HelpPages.of("shmup", null), sim.gate.shortMode, sim.gate.t);
+		} else {
+			amaguri.zenbumori.farm.client.HelpCard.objective(g, font, w, 2, "もくてき：弾をよけて、最後の「THE END」まで進もう！");
+		}
+	}
+
+	private void renderGame(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
 		frame++;
 		float fieldH = h - 10f;
 		float s = fieldH / ShmupSim.FH;

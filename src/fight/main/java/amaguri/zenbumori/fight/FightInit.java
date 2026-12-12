@@ -46,7 +46,7 @@ public final class FightInit {
 			at = 0;
 			// fight.tries は章に入り直しても 0 に戻さない（END で消す）
 			gather(s);
-			Director.objective(s, "格闘：巨大化したチビを倒せ（2本先取）");
+			Director.objective(s, "巨大化したチビを倒せ！　2ラウンド先取で勝ち（99秒・時間切れは体力が多いほう）");
 			Director.telop(s, "FIGHT", "巨大化したチビが暴れだした！", 0xFF5040, 50);
 		}
 
@@ -55,7 +55,7 @@ public final class FightInit {
 			long now = Director.chapterTicks();
 			switch (stage) {
 				case 0 -> {
-					if (now >= 60 && !Director.party(s).isEmpty()) {
+					if (now >= 100 && !Director.party(s).isEmpty()) {
 						start(s);
 						stage = 1;
 					}
@@ -77,7 +77,9 @@ public final class FightInit {
 			ServerPlayer rep = Director.rep(s);
 			Map<String, String> a = new LinkedHashMap<>();
 			a.put("skin", rep == null ? "" : rep.getUUID().toString());
-			a.put("tries", Integer.toString(Director.flag(s, TRIES)));
+			int tr = Director.flag(s, TRIES);
+			a.put("tries", Integer.toString(tr));
+			a.put("help", tr > 0 ? "short" : "1");
 			a.put("name", Director.heroineName(s));
 			ScreenGames.start(s, "fight", a, r -> done(s, r));
 		}
@@ -86,7 +88,7 @@ public final class FightInit {
 			if (Director.chapter(s) != Chapter.FIGHT) return;
 			if ("lose".equals(result)) {
 				int n = Director.addFlag(s, TRIES, 1);
-				Director.telop(s, "コンティニュー？", "負けるたびに、チビは少し弱くなる（" + n + "回目）", 0x80A0FF, 50);
+				Director.telop(s, "コンティニュー？", "もう一度、挑戦しよう！（" + n + "回目）", 0x80A0FF, 50);
 				at = Director.chapterTicks() + 60;
 				stage = 3;
 			} else {
@@ -117,7 +119,7 @@ public final class FightInit {
 		public void enter(MinecraftServer s) {
 			stage = 0;
 			gather(s);
-			Director.objective(s, "エンドロール：流れてくる文字を撃て！");
+			Director.objective(s, "エンドロールを見届けよう：弾をよけて、敵を撃ち落とせ！");
 			Director.telop(s, "STAFF ROLL", "エンドロール", 0xFFD070, 50);
 		}
 
@@ -128,6 +130,7 @@ public final class FightInit {
 				ServerPlayer rep = Director.rep(s);
 				Map<String, String> a = new LinkedHashMap<>();
 				a.put("name", Director.heroineName(s));
+				a.put("help", "1");
 				a.put("player", rep == null ? "あなた" : rep.getName().getString());
 				ScreenGames.start(s, "shmup", a, r -> {
 					if (Director.chapter(s) != Chapter.CREDITS) return;

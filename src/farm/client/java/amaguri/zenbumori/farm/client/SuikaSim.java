@@ -76,6 +76,8 @@ public final class SuikaSim implements GameSim {
 	public int best;
 	public int merges;
 	public int quitHold;
+	/** 開始時の「遊び方」画面（開いている間は sim を進めない）。 */
+	public final HelpGate gate = new HelpGate();
 	public int lastMergeTick = -999;
 	public int lastDropTick = -999;
 	private int holdTicks;
@@ -86,6 +88,7 @@ public final class SuikaSim implements GameSim {
 
 	@Override
 	public void init(long seed, Map<String, String> args) {
+		gate.init(args);
 		rng = new SplittableRandom(seed);
 		balls.clear();
 		pops.clear();
@@ -127,6 +130,11 @@ public final class SuikaSim implements GameSim {
 
 	@Override
 	public void tick(int input) {
+		if (gate.open) {
+			gate.tick(input);
+			return;
+		}
+		input = gate.filter(input);
 		tick++;
 		if (finished) return;
 		if (endState != 0) {
@@ -383,6 +391,7 @@ public final class SuikaSim implements GameSim {
 	public long stateHash() {
 		long h = 1125899906842597L;
 		h = h * 31 + tick;
+		h = h * 31 + gate.hash();
 		h = h * 31 + score;
 		h = h * 31 + cur * 16 + next;
 		h = h * 31 + endState * 1000 + overTimer;

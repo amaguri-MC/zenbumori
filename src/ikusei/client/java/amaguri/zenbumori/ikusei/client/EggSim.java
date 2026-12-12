@@ -1,6 +1,7 @@
 package amaguri.zenbumori.ikusei.client;
 
 import amaguri.zenbumori.client.game.GameSim;
+import amaguri.zenbumori.farm.client.HelpGate;
 import amaguri.zenbumori.client.game.In;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -28,10 +29,13 @@ public final class EggSim implements GameSim {
 	public int lastInput;
 	private int prev;
 	private boolean done;
+	/** 開始時の「遊び方」画面（開いている間は sim を進めない）。 */
+	public final HelpGate gate = new HelpGate();
 	private long acc;
 
 	@Override
 	public void init(long seed, Map<String, String> args) {
+		gate.init(args);
 		rng = new SplittableRandom(seed);
 	}
 
@@ -43,6 +47,11 @@ public final class EggSim implements GameSim {
 	@Override
 	public void tick(int input) {
 		if (done) return;
+		if (gate.open) {
+			gate.tick(input);
+			return;
+		}
+		input = gate.filter(input);
 		int pr = In.pressed(input, prev);
 		prev = input;
 		lastInput = input;
@@ -120,6 +129,7 @@ public final class EggSim implements GameSim {
 	@Override
 	public long stateHash() {
 		long h = t;
+		h = h * 31 + gate.hash();
 		h = h * 31 + heat;
 		h = h * 31 + phase;
 		h = h * 31 + phaseT;

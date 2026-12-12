@@ -116,6 +116,7 @@ public final class FarmAnimals {
 		Item held = sp.getMainHandItem().getItem();
 		Vec3 at = e.position();
 		if (e.getType() == EntityTypes.CHICKEN) {
+			FarmHints.once(sp, "chicken", "たまごは鶏ではなく巣箱にある。毎朝あたらしく生まれるから、拾って出荷しよう");
 			hearts(lv, e, 3);
 			FarmLogic.sound(lv, at, "minecraft:entity.chicken.ambient", 0.8F, 1.3F);
 			sp.sendOverlayMessage(Component.literal("コッコッ…！ たまごは巣箱にあるよ"));
@@ -126,6 +127,7 @@ public final class FarmAnimals {
 		String name = e.hasCustomName() ? e.getCustomName().getString() : "牛";
 		int fr = FRIEND.getOrDefault(id, 0);
 		if (held == FarmItems.BRUSH) {
+			FarmHints.once(sp, "brush", "ブラシで牛をなでると、なかよし度が上がる。なかよしだと、しぼれるミルクが大きくなる（S → M → L）");
 			fr = Math.min(FarmRules.MAX_FRIEND, fr + 8);
 			FRIEND.put(id, fr);
 			hearts(lv, e, 6);
@@ -133,6 +135,7 @@ public final class FarmAnimals {
 			FarmLogic.sound(lv, at, "minecraft:entity.cow.ambient", 0.7F, 1.3F);
 			sp.sendOverlayMessage(Component.literal(name + "をブラッシング！ なかよし度 " + fr));
 		} else if (held == FarmItems.MILKER) {
+			FarmHints.once(sp, "milker", "乳しぼり器：牛を右クリックでミルクがしぼれる。1頭につき1日1回。朝になるとまたしぼれるよ");
 			if (MILKED.getOrDefault(id, 0) == day) {
 				sp.sendOverlayMessage(Component.literal(name + "は、今日はもう乳をしぼったよ"));
 				FarmLogic.sound(lv, at, "minecraft:entity.cow.ambient", 0.6F, 1.0F);
@@ -147,6 +150,7 @@ public final class FarmAnimals {
 			FarmLogic.sound(lv, at, "minecraft:item.bucket.fill", 0.6F, 1.4F);
 			sp.sendOverlayMessage(Component.literal(name + "のミルク（" + new String[] {"S", "M", "L"}[size] + "）をしぼった！"));
 		} else {
+			FarmHints.once(sp, "cow", "牛にはブラシ（なかよし度アップ）と乳しぼり器（ミルク）を持って右クリックしよう");
 			if (TALKED.getOrDefault(id, 0) != day) {
 				TALKED.put(id, day);
 				fr = Math.min(FarmRules.MAX_FRIEND, fr + 2);
