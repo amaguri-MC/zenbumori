@@ -25,7 +25,7 @@ public final class BattleSim implements GameSim {
 	/** 最後の台詞のあと、何も起きない間（ツッコミ時間 3 秒）。 */
 	public static final int JIGEN_PAUSE = 60;
 
-	public static final int PH_INTRO = 0, PH_EVENTS = 1, PH_MENU = 2, PH_MOVES = 3, PH_ITEMS = 4, PH_JIGEN = 5, PH_END = 6;
+	public static final int PH_INTRO = 0, PH_EVENTS = 1, PH_MENU = 2, PH_MOVES = 3, PH_ITEMS = 4, PH_JIGEN = 5, PH_END = 6, PH_HOWTO = 7;
 
 	public static final String[] CMDS = {"たたかう", "もちもの", "なかま", "にげる"};
 	public static final String[] MOVES = {"やさしくする", "ことわる", "おだてる", "ねむる"};
@@ -67,6 +67,8 @@ public final class BattleSim implements GameSim {
 	private boolean retry;
 	private int turns;
 	private int rage;
+	private boolean howtoDone;
+	private boolean tipSuper, tipAtk;
 
 	// メッセージ
 	private final ArrayDeque<Ev> queue = new ArrayDeque<>();
@@ -134,6 +136,14 @@ public final class BattleSim implements GameSim {
 				}
 			}
 			case PH_EVENTS -> tickEvent(pressed);
+			case PH_HOWTO -> {
+				if (phaseT >= 10 && In.has(pressed, In.OK)) {
+					sfx("minecraft:ui.button.click", 1.3f);
+					phase = PH_MENU;
+					phaseT = 0;
+					hint = "どうする？";
+				}
+			}
 			case PH_MENU -> tickMenu(pressed);
 			case PH_MOVES -> tickMoves(pressed);
 			case PH_ITEMS -> tickItems(pressed);
@@ -174,6 +184,12 @@ public final class BattleSim implements GameSim {
 		Ev e = queue.poll();
 		if (e == null) {
 			cur = null;
+			if (!howtoDone && !retry) {
+				howtoDone = true;
+				phase = PH_HOWTO;
+				phaseT = 0;
+				return;
+			}
 			phase = PH_MENU;
 			phaseT = 0;
 			hint = "どうする？";
@@ -378,7 +394,13 @@ public final class BattleSim implements GameSim {
 				if (crit) dmg = dmg * 3 / 2;
 				hitEnemy(dmg);
 				if (crit) msg("きゅうしょに あたった！");
-				if (m == 1) msg("こうかは ばつぐんだ！");
+				if (m == 1) {
+					msg("こうかは ばつぐんだ！");
+					if (!tipSuper) {
+						tipSuper = true;
+						msg("ヒント：「ことわる」は こうかばつぐん！\nでも ときどき はずれるよ。");
+					}
+				}
 				else if (rng.nextInt(3) == 0) msg(name + " は ちょっと きゅんと した！");
 			}
 			case 2 -> {
@@ -388,6 +410,10 @@ public final class BattleSim implements GameSim {
 				} else {
 					enemyAtkStage--;
 					ev(E_ATKDOWN, name + " は ちょうしに のって\nこうげきが さがった！", 0);
+					if (!tipAtk) {
+						tipAtk = true;
+						msg("ヒント：こうげきが さがると\nうけるダメージが へるよ。");
+					}
 				}
 			}
 			default -> {

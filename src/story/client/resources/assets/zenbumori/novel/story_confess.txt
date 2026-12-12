@@ -5,6 +5,7 @@
 @sfx minecraft:block.note_block.chime 1.0
 -: 夕焼けに染まる丘の上。
 -: 風にゆれる草の音だけが、ふたりの間を通りすぎていく。
+@howto novel
 @show center heroine_normal
 {NAME}: ……来てくれたのね。
 {NAME}: ここ、覚えてる？ 卵から生まれたわたしが、はじめて見た夕焼けの場所。

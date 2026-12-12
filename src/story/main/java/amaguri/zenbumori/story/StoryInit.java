@@ -37,7 +37,7 @@ public final class StoryInit {
 		@Override
 		public void enter(MinecraftServer s) {
 			ensureName(s);
-			Director.objective(s, "");
+			Director.objective(s, Director.heroineName(s) + " の こくはくに こたえよう");
 			ScreenGames.novel(s, "story_confess", null, result -> {
 				if (Director.chapter(s) != Chapter.CONFESS) return;
 				Director.setFlag(s, "story.confess_choice", firstChoice(result));
@@ -55,7 +55,7 @@ public final class StoryInit {
 		@Override
 		public void enter(MinecraftServer s) {
 			ensureName(s);
-			Director.objective(s, "");
+			Director.objective(s, Director.heroineName(s) + " の HP を 赤まで へらそう");
 			open(s, false);
 		}
 

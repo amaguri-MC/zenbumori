@@ -60,6 +60,16 @@ public final class BattleView implements GameView {
 			pose.popMatrix();
 			drawUi(g, font, t, partial);
 		}
+		if (ph == BattleSim.PH_HOWTO) {
+			V.howto(g, font, "バトル", new String[] {
+				"W A S D   カーソルを うごかす     Z  けってい     X  もどる",
+				"「たたかう」で わざを えらぶ（PP が 0 の わざは つかえない）",
+				"「もちもの」で かいふく。「にげる」は できないよ"},
+				sim.enemyName() + " の HP バーを 赤（のこり 20%）まで へらそう",
+				"「ことわる」は こうかばつぐん！ HP が へったら「ねむる」", sim.phaseTicks());
+		} else if (ph == BattleSim.PH_MENU || ph == BattleSim.PH_MOVES) {
+			V.goalLine(g, font, sim.enemyName() + " の HP を 赤まで へらせ！", V.W - 6, 1);
+		}
 		if (sim.flash() > 0 && ph != BattleSim.PH_JIGEN) g.fill(0, 0, V.W, V.H, V.argb(sim.flash() / 10f * 0.6f, 0xFFFFFF));
 		// 登場の暗転フェード
 		// エンカウントの演出：白黒の点滅 → 横じまの帯が左右へ開いていく
@@ -221,7 +231,7 @@ public final class BattleView implements GameView {
 		}
 		if (ph == BattleSim.PH_MENU) {
 			win(g, 4, 194, 252, 72);
-			V.textS(g, font, "あなたは\nどうする？", 24, 208, INK, 1.5f);
+			V.textS(g, font, sim.retry() ? "どうする？\nコツ：ことわる が つよい！" : "あなたは\nどうする？", 24, 208, INK, 1.5f);
 			win(g, 258, 194, 218, 72);
 			String[] c = BattleSim.CMDS;
 			for (int i = 0; i < 4; i++) {

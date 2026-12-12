@@ -58,7 +58,9 @@ public final class NovelSim implements GameSim {
 	private int sfxCount;
 
 	// 本文
-	private static final int M_RUN = 0, M_TEXT = 1, M_WAIT = 2, M_CHOICE = 3, M_PICKED = 4;
+	private static final int M_RUN = 0, M_TEXT = 1, M_WAIT = 2, M_CHOICE = 3, M_PICKED = 4, M_HOWTO = 5;
+	private String howto = "";
+	private int howtoT;
 	private int mode = M_RUN;
 	private String speaker = "";
 	private String speakerRaw = "";
@@ -127,6 +129,13 @@ public final class NovelSim implements GameSim {
 			case M_WAIT -> {
 				waitT -= skipHeld ? 4 : 1;
 				if (waitT <= 0) mode = M_RUN; // 間（ツッコミ時間）は OK では飛ばせない。SKIP 中だけ速い
+			}
+			case M_HOWTO -> {
+				howtoT++;
+				if (howtoT >= 10 && In.has(pressed, In.OK)) {
+					mode = M_RUN;
+					howto = "";
+				}
 			}
 			case M_CHOICE -> tickChoice(pressed);
 			case M_PICKED -> {
@@ -250,6 +259,11 @@ public final class NovelSim implements GameSim {
 						pendingPitch.add(o.f);
 						sfxCount++;
 					}
+				}
+				case NovelScripts.HOWTO -> {
+					howto = o.a;
+					howtoT = 0;
+					mode = M_HOWTO;
 				}
 				case NovelScripts.SHAKE -> shakeT = SHAKE_TICKS;
 				case NovelScripts.FLASH -> flashT = FLASH_TICKS;
@@ -379,6 +393,10 @@ public final class NovelSim implements GameSim {
 	public boolean logOpen() { return logOpen; }
 	public int logScroll() { return logScroll; }
 	public List<LogEntry> log() { return log; }
+	/** 遊び方画面の名前（出ていなければ空）。 */
+	public String howto() { return howto; }
+	public int howtoTicks() { return howtoT; }
+	public String name() { return vars.get("name"); }
 	public int sfxCount() { return sfxCount; }
 
 	/** 鳴らす効果音を取り出す（View の afterTick が呼ぶ）。id, ピッチの順。 */
