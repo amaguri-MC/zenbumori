@@ -301,14 +301,13 @@ public final class FightSim implements GameSim {
 					}
 				}
 				if ((pressed & (In.OK | In.SPECIAL)) != 0 && phaseT > 10) {
+					// 負けの回数はサーバー（flag fight.tries）が数える。"lose" で閉じると、
+					// サーバーが +1 して次の fight を開き直す（章に入り直しても数は残る）。
 					continues++;
-					tries = retryBase + continues;
-					diff = difficulty(tries);
-					wins[0] = 0;
-					wins[1] = 0;
-					round = 1;
 					ev(EV_CONT_OK);
-					startRound(false);
+					finished = true;
+					result = "lose";
+					phase = PH_DONE;
 				}
 			}
 			default -> {}

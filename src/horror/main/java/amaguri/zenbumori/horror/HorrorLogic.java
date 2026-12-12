@@ -48,6 +48,8 @@ public final class HorrorLogic implements ChapterLogic {
 	static HorrorLogic active = null;
 
 	private static final String KEEP = "horror.keep";
+	/** 光源ブロックの位置（"x,y,z;..."）。再起動しても残らないよう保存して、enter / exit で消す。 */
+	private static final String LIGHTS_KEY = "horror.lights";
 	private static final int KEYS_NEEDED = 3;
 	private static final double DOOR_OFFSET = 1.5;
 	private static final float DOOR_WIDTH = 2.6f;
@@ -148,8 +150,10 @@ public final class HorrorLogic implements ChapterLogic {
 	@Override
 	public void enter(MinecraftServer s) {
 		active = this;
+		lightServer = s;
 		resetState();
 		ServerLevel lv = Stage.level(s);
+		clearSavedLights(s, lv);
 		if (lv != null) Spawns.sweep(lv);
 		Actors.removeTag(s, "horror.");
 		Director.setFlag(s, KEEP, 0);
@@ -209,6 +213,11 @@ public final class HorrorLogic implements ChapterLogic {
 	@Override
 	public void join(ServerPlayer p) {
 		p.setGameMode(GameType.ADVENTURE);
+		if (phase == Phase.FINALE && Stage.hasPoint("mansion.final_spawn")) {
+			Stage.Point fp = Stage.point("mansion.final_spawn");
+			Stage.tp(p, fp.pos(), fp.yaw());
+			return;
+		}
 		Stage.Point rp = respawnPoint(p);
 		Stage.tp(p, rp.pos(), rp.yaw());
 	}
@@ -216,11 +225,12 @@ public final class HorrorLogic implements ChapterLogic {
 	@Override
 	public void exit(MinecraftServer s) {
 		boolean keep = Director.flag(s, KEEP) == 1;
-		if (Chameleon.isRunning()) Chameleon.stop(s);
+		// かくれんぼは goto・skip でどこから抜けても必ず止める（動いていなければ何もしない）
+		Chameleon.stop(s);
 		ServerLevel lv = Stage.level(s);
 		clearLights(lv, true);
 		restoreDoor(lv);
-		boolean opened = doorOpen;
+		clearSavedLights(s, lv);
 		if (lv != null) Spawns.sweep(lv);
 		keys.clear();
 		boxes.clear();
@@ -240,7 +250,6 @@ public final class HorrorLogic implements ChapterLogic {
 			}
 		} else {
 			Actors.removeTag(s, "horror.");
-			if (opened) Stage.rebuild("mansion");
 		}
 		clones.clear();
 		active = null;
@@ -464,6 +473,7 @@ public final class HorrorLogic implements ChapterLogic {
 		if (lv == null) return;
 		Stage.Point fd = Stage.point("mansion.final_door");
 		BlockPos start = fd.block();
+		// 扉は x=246,247 の 2 列。どちらの列から始めても同じ鉄ブロックの塊として全部消える
 		BlockPos found = null;
 		BlockPos[] tries = {start, start.below(), start.above(), start.north(), start.south(), start.east(), start.west(), start.above(2)};
 		for (BlockPos t : tries) {
@@ -478,7 +488,7 @@ public final class HorrorLogic implements ChapterLogic {
 			Deque<BlockPos> q = new ArrayDeque<>();
 			q.add(found);
 			seen.add(found);
-			while (!q.isEmpty() && clearedPos.size() < 96) {
+			while (!q.isEmpty() && clearedPos.size() < 160) {
 				BlockPos c = q.poll();
 				BlockState st = lv.getBlockState(c);
 				if (!st.is(target)) continue;
@@ -490,6 +500,19 @@ public final class HorrorLogic implements ChapterLogic {
 				}
 			}
 			for (BlockPos c : clearedPos) lv.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+			// 隣の列（東）も確かめて、鉄ブロックが残っていれば同じ高さ・幅で消す
+			for (int i = 0, n = clearedPos.size(); i < n; i++) {
+				BlockPos c = clearedPos.get(i);
+				for (int dx = -1; dx <= 1; dx += 2) {
+					BlockPos e = c.offset(dx, 0, 0);
+					BlockState es = lv.getBlockState(e);
+					if (es.is(target) && !clearedPos.contains(e)) {
+						clearedPos.add(e.immutable());
+						clearedStates.add(es);
+						lv.setBlock(e, Blocks.AIR.defaultBlockState(), 3);
+					}
+				}
+			}
 		}
 		Spawns.sound(lv, fd.pos(), "block.iron_door.open", SoundSource.BLOCKS, 1.2f, 0.6f);
 	}
@@ -752,6 +775,7 @@ public final class HorrorLogic implements ChapterLogic {
 				want.merge(BlockPos.containing(mid), 11, Math::max);
 			}
 		}
+		boolean dirty = false;
 		// 要らなくなった光源を消す
 		Iterator<Map.Entry<BlockPos, Integer>> it = lights.entrySet().iterator();
 		while (it.hasNext()) {
@@ -759,6 +783,7 @@ public final class HorrorLogic implements ChapterLogic {
 			if (want.containsKey(e.getKey())) continue;
 			if (lv.getBlockState(e.getKey()).is(Blocks.LIGHT)) lv.setBlock(e.getKey(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 			it.remove();
+			dirty = true;
 		}
 		for (var e : want.entrySet()) {
 			BlockPos pos = e.getKey();
@@ -768,7 +793,39 @@ public final class HorrorLogic implements ChapterLogic {
 			if (old == null && !cur.isAir()) continue;
 			lv.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, e.getValue()), Block.UPDATE_CLIENTS);
 			lights.put(pos.immutable(), e.getValue());
+			dirty = true;
 		}
+		if (dirty) saveLights();
+	}
+
+	private MinecraftServer lightServer = null;
+
+	private void saveLights() {
+		if (lightServer == null) return;
+		StringBuilder sb = new StringBuilder();
+		for (BlockPos p : lights.keySet()) {
+			if (sb.length() > 0) sb.append(';');
+			sb.append(p.getX()).append(',').append(p.getY()).append(',').append(p.getZ());
+		}
+		Director.setText(lightServer, LIGHTS_KEY, sb.toString());
+	}
+
+	/** 前に保存した光源ブロック（再起動で忘れたもの）を消す。 */
+	private static void clearSavedLights(MinecraftServer s, ServerLevel lv) {
+		String t = Director.text(s, LIGHTS_KEY);
+		if (t.isEmpty()) return;
+		if (lv != null) {
+			for (String part : t.split(";")) {
+				String[] a = part.split(",");
+				if (a.length != 3) continue;
+				try {
+					BlockPos p = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+					if (lv.getBlockState(p).is(Blocks.LIGHT)) lv.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+				} catch (NumberFormatException ignored) {
+				}
+			}
+		}
+		Director.setText(s, LIGHTS_KEY, "");
 	}
 
 	private void clearLights(ServerLevel lv, boolean all) {
@@ -1079,9 +1136,8 @@ public final class HorrorLogic implements ChapterLogic {
 
 	private void checkFinaleTrigger(MinecraftServer s, ServerLevel lv, List<ServerPlayer> ps, long now) {
 		if (!doorOpen || phase != Phase.EXPLORE || !Stage.hasPoint("mansion.final_spawn")) return;
-		Vec3 f = Stage.point("mansion.final_spawn").pos();
 		for (ServerPlayer p : ps) {
-			if (p.position().distanceToSqr(f) < 3.5 * 3.5) {
+			if (FinalRoom.contains(p.position())) {
 				startFinale(s, lv, now);
 				return;
 			}

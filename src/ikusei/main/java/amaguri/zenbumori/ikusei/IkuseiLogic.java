@@ -54,6 +54,8 @@ public final class IkuseiLogic implements ChapterLogic {
 		asked = null;
 		phase = Phase.DONE;
 		Director.objective(s, "");
+		// 孵卵器のブロックは次の章が何でも残さない
+		amaguri.zenbumori.farm.Farming.clearIncubator(amaguri.zenbumori.Stage.level(s));
 	}
 
 	@Override

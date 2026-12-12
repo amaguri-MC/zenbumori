@@ -187,6 +187,12 @@ public final class Farming {
 		if (!keepIncubator) clearAt(lv, "farm.incubator", FarmBlocks.INCUBATOR);
 	}
 
+	/** 孵卵器だけ消す（IKUSEI の exit。どの章へ進んでも残さない）。 */
+	public static void clearIncubator(ServerLevel lv) {
+		if (lv == null) return;
+		clearAt(lv, "farm.incubator", FarmBlocks.INCUBATOR);
+	}
+
 	private static void clearAt(ServerLevel lv, String point, net.minecraft.world.level.block.Block b) {
 		BlockPos p = Stage.point(point).block();
 		if (lv.getBlockState(p).is(b)) lv.setBlock(p, Blocks.AIR.defaultBlockState(), 3);

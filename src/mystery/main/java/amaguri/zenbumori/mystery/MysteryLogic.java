@@ -131,8 +131,8 @@ public final class MysteryLogic implements ChapterLogic {
 
 	private static boolean isFar(ServerPlayer p, MinecraftServer s) {
 		if (p.level() != Stage.level(s)) return true;
-		BlockPos o = Stage.origin("mansion");
-		return Math.abs(p.getX() - o.getX()) > 250 || Math.abs(p.getZ() - o.getZ()) > 250;
+		// 最後の部屋の箱の外にいる人は全員（入口・館の中・別の章の場所）
+		return !amaguri.zenbumori.horror.FinalRoom.contains(p.position());
 	}
 
 	private static void placePlayers(MinecraftServer s) {

@@ -359,7 +359,12 @@ public final class RaceLogic implements ChapterLogic {
 		double turn = RaceMath.chibiTurnRate(tries);
 		double gap = 0;
 		int best = Integer.MIN_VALUE;
-		for (Racer r : racers.values()) best = Math.max(best, r.prog.prog);
+		// 抜けた人（Racer とカートがコースに残っている）は先頭の計算に入れない
+		MinecraftServer srv = k.level().getServer();
+		for (Racer r : racers.values()) {
+			if (srv != null && r.id != null && srv.getPlayerList().getPlayer(r.id) == null) continue;
+			best = Math.max(best, r.prog.prog);
+		}
 		if (best != Integer.MIN_VALUE) gap = (chibi.prog.prog - best) * 2.0;
 		double vmax = KartPhysics.MAX * RaceMath.chibiSpeedFactor(tries) * RaceMath.rubberBand(gap);
 		double vc = Math.min(vmax, RaceMath.cornerSpeed(tr.radiusAt(idx + 3), turn));

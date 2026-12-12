@@ -44,7 +44,7 @@ public final class FightInit {
 		public void enter(MinecraftServer s) {
 			stage = 0;
 			at = 0;
-			Director.setFlag(s, TRIES, 0);
+			// fight.tries は章に入り直しても 0 に戻さない（END で消す）
 			gather(s);
 			Director.objective(s, "格闘：巨大化したチビを倒せ（2本先取）");
 			Director.telop(s, "FIGHT", "巨大化したチビが暴れだした！", 0xFF5040, 50);
@@ -151,6 +151,24 @@ public final class FightInit {
 		}
 	}
 
+	/** 2 周目に持ち越すと困る flag・text（Director に消す関数が無いので 0 / 空にする）。 */
+	static final String[] RUN_FLAGS = {
+		"race.tries", "race.won",
+		"card.tries", "card.opened", "card.pack_seed",
+		TRIES,
+		"horror.keep", "horror.boxes", "horror.clones", "horror.clones_seen",
+		"mystery.done", "mystery.ev", "mystery.talk",
+		"farm.gold", "farm.golden", "farm.phase",
+		"ikusei.bond",
+		"story.battle_lose", "story.confess_choice",
+	};
+	static final String[] RUN_TEXTS = {"horror.gate_log", "horror.lights", "ikusei.dish"};
+
+	static void clearRunFlags(MinecraftServer s) {
+		for (String k : RUN_FLAGS) Director.setFlag(s, k, 0);
+		for (String k : RUN_TEXTS) Director.setText(s, k, "");
+	}
+
 	/** ---- END ---- */
 	static final class EndLogic implements ChapterLogic {
 		private int stage; // 0=待つ 1=ノベル中 2=おしまい表示中
@@ -177,7 +195,8 @@ public final class FightInit {
 					stage = 2;
 				});
 			} else if (stage == 2 && now >= at) {
-				// もう一度遊べるように待機へ戻す
+				// もう一度遊べるように、章をまたぐ flag を全部消してから待機へ戻す
+				clearRunFlags(s);
 				Director.goTo(s, Chapter.IDLE);
 			}
 		}
