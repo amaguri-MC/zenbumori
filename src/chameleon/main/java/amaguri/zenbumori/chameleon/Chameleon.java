@@ -135,6 +135,13 @@ public final class Chameleon {
 		Zenbumori.LOGGER.info("chameleon: stopped");
 	}
 
+	/** /zenbu skip：実行中ならすぐ終えて done を呼ぶ。 */
+	public static boolean skipNow() {
+		if (done == null && !isRunning()) return false;
+		finish();
+		return true;
+	}
+
 	public static boolean isRunning() {
 		return phase != PH_NONE;
 	}

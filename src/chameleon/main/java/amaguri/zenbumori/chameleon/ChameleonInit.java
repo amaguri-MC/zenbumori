@@ -10,6 +10,7 @@ public final class ChameleonInit {
 	private ChameleonInit() {}
 
 	public static void init() {
+		amaguri.zenbumori.ScreenGames.addSkipHandler(Chameleon::skipNow);
 		ChameleonNet.register();
 		ServerPlayNetworking.registerGlobalReceiver(ChameleonNet.PaintUp.TYPE, (p, ctx) -> Chameleon.onPaint(ctx.player(), p.data()));
 		ServerPlayNetworking.registerGlobalReceiver(ChameleonNet.Action.TYPE, (p, ctx) -> Chameleon.onAction(ctx.player(), p.action()));

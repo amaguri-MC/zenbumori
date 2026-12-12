@@ -68,15 +68,10 @@ public final class Draw {
 		g.blit(RenderPipelines.GUI_TEXTURED, t.id(), x, y, (float) u, (float) v, w, h, rw, rh, t.w(), t.h());
 	}
 
-	/** 左右反転して貼る（u を右端から負の幅で）。 */
+	/** 左右反転して貼る（UV を右から左へ。負の拡大は裏面として消えるので使わない）。 */
 	public static void regionFlipped(GuiGraphicsExtractor g, Art.Tex t, int x, int y, int w, int h, int u, int v, int rw, int rh) {
 		if (t == null) return;
-		var pose = g.pose();
-		pose.pushMatrix();
-		pose.translate(x + w, y);
-		pose.scale(-1f, 1f);
-		g.blit(RenderPipelines.GUI_TEXTURED, t.id(), 0, 0, (float) u, (float) v, w, h, rw, rh, t.w(), t.h());
-		pose.popMatrix();
+		g.blit(RenderPipelines.GUI_TEXTURED, t.id(), x, y, (float) (u + rw), (float) v, w, h, -rw, rh, t.w(), t.h());
 	}
 
 	/** 背景用：縦横比を保ったまま画面 (x,y,w,h) を埋める（はみ出す分は中央で切って見せる。画像そのものは変えない）。 */

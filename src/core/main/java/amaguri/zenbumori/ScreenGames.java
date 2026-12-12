@@ -58,6 +58,13 @@ public final class ScreenGames {
 		}
 	}
 
+	private static final java.util.List<java.util.function.BooleanSupplier> SKIP_HANDLERS = new java.util.ArrayList<>();
+
+	/** 画面ゲームが開いていない時の /zenbu skip を受ける（ワールドの中の段階など）。true で処理済み。 */
+	public static void addSkipHandler(java.util.function.BooleanSupplier h) {
+		SKIP_HANDLERS.add(h);
+	}
+
 	private static final Map<Integer, Session> SESSIONS = new LinkedHashMap<>();
 	private static int nextId = 1;
 
@@ -121,7 +128,10 @@ public final class ScreenGames {
 
 	/** 開いているゲームを結果 "skip" で終わらせる（/zenbu skip）。 */
 	public static boolean skip(MinecraftServer s) {
-		if (SESSIONS.isEmpty()) return false;
+		if (SESSIONS.isEmpty()) {
+			for (java.util.function.BooleanSupplier h : SKIP_HANDLERS) if (h.getAsBoolean()) return true;
+			return false;
+		}
 		Session ss = SESSIONS.values().iterator().next();
 		finish(s, ss, "skip");
 		return true;
