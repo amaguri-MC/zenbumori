@@ -13,8 +13,6 @@ public final class NovelView implements GameView {
 	private static final int GOLD_DARK = 0xFF8A6A2A;
 	private static final int NAVY = 0xC8121A33;
 	private static final int[] SLOT_X = {112, 240, 368};
-	private static final int SPR_W = 168;
-	private static final int SPR_H = 252;
 
 	private final NovelSim sim;
 	private int lastShown;
@@ -106,16 +104,19 @@ public final class NovelView implements GameView {
 
 	private void drawSpriteOne(GuiGraphicsExtractor g, Font font, int s, String name, float a, boolean dim) {
 		float ease = 1f - (1f - a) * (1f - a);
-		int x = SLOT_X[s] - SPR_W / 2;
-		int y = V.H - SPR_H + 24 + Math.round((1f - ease) * 12f);
-		int rgb = dim ? 0x8C8C9C : 0xFFFFFF;
+		// 画像の実寸に関係なく、高さは画面の約 80% に固定（縦横比は画像に合わせる。仮は 64×96）
+		int sh = Math.round(V.H * 0.8f);
 		Art.Tex t = Art.get("novel/" + name);
+		int sw = t != null && t.h() > 0 ? Math.round(sh * t.w() / (float) t.h()) : Math.round(sh * 2f / 3f);
+		int x = SLOT_X[s] - sw / 2;
+		int y = V.H - sh + Math.round((1f - ease) * 12f);
+		int rgb = dim ? 0x8C8C9C : 0xFFFFFF;
 		if (t != null) {
-			V.img(g, t, x, y, SPR_W, SPR_H, V.argb(ease, rgb));
+			V.img(g, t, x, y, sw, sh, V.argb(ease, rgb));
 		} else {
 			// 仮：名前つきの半透明の枠
-			g.fill(x + 20, y + 10, x + SPR_W - 20, y + SPR_H, V.argb(ease * 0.35f, rgb));
-			g.outline(x + 20, y + 10, SPR_W - 40, SPR_H - 10, V.argb(ease * 0.8f, 0xFFFFFF));
+			g.fill(x + 10, y + 10, x + sw - 10, y + sh, V.argb(ease * 0.35f, rgb));
+			g.outline(x + 10, y + 10, sw - 20, sh - 10, V.argb(ease * 0.8f, 0xFFFFFF));
 			V.textC(g, font, name, SLOT_X[s], y + 60, V.argb(ease, 0xFFFFFF));
 		}
 	}
