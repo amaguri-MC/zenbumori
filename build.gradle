@@ -6,7 +6,7 @@ base { archivesName = "3c_zenbumori" }
 
 // 担当ごとのフォルダを1つの jar に束ねる（担当: core と下の modules）
 // 各 module は src/<m>/main/{java,resources} と src/<m>/client/{java,resources}
-def modules = ['actor', 'map', 'farm', 'ikusei', 'story', 'fps', 'horror', 'chameleon', 'mystery', 'race', 'fight', 'art']
+def modules = ['actor', 'map', 'farm', 'ikusei', 'story', 'fps', 'horror', 'chameleon', 'card', 'mystery', 'race', 'fight', 'art']
 
 sourceSets {
 	main {

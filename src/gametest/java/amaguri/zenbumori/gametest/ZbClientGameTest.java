@@ -36,7 +36,8 @@ public class ZbClientGameTest implements FabricClientGameTest {
 				boolean built = server.computeOnServer(s -> Stage.isBuilt(s));
 				if (built) break;
 			}
-			log("built=%s", server.computeOnServer(s -> Stage.isBuilt(s)));
+			boolean builtNow = server.computeOnServer(s -> Stage.isBuilt(s));
+			log("built=%s", builtNow);
 			context.waitTicks(40);
 			sp.getConnection().waitForChunksRender();
 			context.takeScreenshot("00_lobby");
@@ -54,7 +55,8 @@ public class ZbClientGameTest implements FabricClientGameTest {
 				context.takeScreenshot(String.format("%02d_%s_a", ch.ordinal(), ch.name().toLowerCase()));
 				context.waitTicks(200);
 				context.takeScreenshot(String.format("%02d_%s_b", ch.ordinal(), ch.name().toLowerCase()));
-				log("chapter %s now=%s", ch, server.computeOnServer(s -> Director.chapter(s).name()));
+				String now = server.computeOnServer(s -> Director.chapter(s).name());
+				log("chapter %s now=%s", ch, now);
 			}
 		}
 	}

@@ -32,6 +32,7 @@ public class Zenbumori implements ModInitializer {
 		amaguri.zenbumori.fps.FpsInit.init();
 		amaguri.zenbumori.horror.HorrorInit.init();
 		amaguri.zenbumori.chameleon.ChameleonInit.init();
+		amaguri.zenbumori.card.CardInit.init();
 		amaguri.zenbumori.mystery.MysteryInit.init();
 		amaguri.zenbumori.race.RaceInit.init();
 		amaguri.zenbumori.fight.FightInit.init();
