@@ -69,10 +69,7 @@ final class ChameleonHud {
 		int w = font.width(s) + 22;
 		int x1 = W - 6, x0 = x1 - w;
 		Pop.chip(g, x0, 6, x1, 22, 0xFF2B2040, INK);
-		// 小さなマネキン
-		g.fill(x0 + 6, 9, x0 + 10, 13, CREAM);
-		g.fill(x0 + 5, 13, x0 + 11, 18, CREAM);
-		g.fill(x0 + 6, 18, x0 + 10, 21, CREAM);
+		g.fill(x0 + 5, 10, x0 + 11, 18, MINT);
 		g.text(font, s, x0 + 16, 10, CREAM, true);
 	}
 
@@ -168,49 +165,25 @@ final class ChameleonHud {
 		g.fill(0, 0, W, H, (Math.min(alpha, 0xE0) << 24));
 		int sx = (int) (Math.sin(now / 17.0) * 6 * (1 - t)), sy = (int) (Math.cos(now / 23.0) * 6 * (1 - t));
 		float zoom = 1.0f + 0.5f * Pop.easeOutCubic(t);
+		// 立ち絵の差し込み口（ユーザーが用意した外注イラスト。同梱の絵は無い）
 		Art.Tex tex = Art.get("novel/heroine_ghost");
 		if (tex != null && alpha > 200) {
 			int ih = (int) (H * 1.7f * zoom), iw = ih * tex.w() / Math.max(1, tex.h());
 			Draw.image(g, tex, W / 2 - iw / 2 + sx, (int) (H * 0.5f - ih * 0.24f) + sy, iw, ih);
 		} else if (alpha > 40) {
-			drawGhostFace(g, W / 2 + sx, H / 2 + sy, (int) (H * 0.42f * zoom), alpha);
+			// 絵が無い間は図形だけ：中央から広がる赤い輪
+			int r = (int) (H * 0.6f * zoom);
+			for (int k = 0; k < 3; k++) {
+				int rr = r - k * 18;
+				if (rr <= 0) break;
+				int a2 = (Math.min(alpha, 0x90) << 24) | 0x8A0018;
+				g.fill(W / 2 - rr + sx, H / 2 - 3 - k * 6 + sy, W / 2 + rr + sx, H / 2 + 3 + k * 6 + sy, a2);
+			}
 		}
 		// 赤い明滅
 		if ((age / 70) % 2 == 0) g.fill(0, 0, W, H, (Math.min(alpha, 0x60) << 24) | 0xC00010);
 		Pop.tilted(g, font, "みーつけた", W / 2f + sx * 2, H * 0.78f + sy, 3.2f + (float) Math.sin(now / 50.0) * 0.15f, (float) Math.sin(now / 60.0) * 5f,
 			(alpha << 24) | 0xFF2040, (alpha << 24) | 0x100008);
-	}
-
-	/** 絵が無いときの顔（青白い顔・黒い目・裂けた口）。 */
-	private static void drawGhostFace(GuiGraphicsExtractor g, int cx, int cy, int r, int alpha) {
-		int a = alpha << 24;
-		for (int y = -r; y <= r; y++) {
-			double k = 1 - (y / (double) r) * (y / (double) r);
-			int w = (int) (r * 0.78 * Math.sqrt(Math.max(0, k)));
-			g.fill(cx - w, cy + y, cx + w, cy + y + 1, a | 0xD8DCE8);
-		}
-		// 髪
-		for (int y = -r; y <= r / 3; y++) {
-			double k = 1 - (y / (double) r) * (y / (double) r);
-			int w = (int) (r * 0.82 * Math.sqrt(Math.max(0, k)));
-			int inner = y < -r / 2 ? 0 : (int) (r * 0.5 * Math.sqrt(Math.max(0, 1 - Math.pow((y + r / 2.0) / (r * 0.85), 2))));
-			g.fill(cx - w, cy + y, cx - inner, cy + y + 1, a | 0x0A0810);
-			g.fill(cx + inner, cy + y, cx + w, cy + y + 1, a | 0x0A0810);
-		}
-		int ew = r / 5, eh = r / 7, ey = cy - r / 8;
-		for (int s = -1; s <= 1; s += 2) {
-			int ex = cx + s * r / 4;
-			for (int y = -eh; y <= eh; y++) {
-				int w = (int) (ew * Math.sqrt(Math.max(0, 1 - (y / (double) eh) * (y / (double) eh))));
-				g.fill(ex - w, ey + y, ex + w, ey + y + 1, a | 0x050307);
-			}
-			g.fill(ex - 2, ey - 2, ex + 2, ey + 2, a | 0xFF1030);
-		}
-		int mw = r / 3, my = cy + r / 3;
-		for (int y = 0; y < r / 4; y++) {
-			int w = (int) (mw * Math.sqrt(Math.max(0, 1 - Math.pow((y - r / 8.0) / (r / 8.0), 2))));
-			g.fill(cx - w, my + y, cx + w, my + y + 1, a | 0x120008);
-		}
 	}
 
 	// ---------- 結果発表 ----------
