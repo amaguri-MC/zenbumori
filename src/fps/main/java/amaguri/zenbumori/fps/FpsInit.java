@@ -16,6 +16,8 @@ public final class FpsInit {
 			if (amaguri.zenbumori.Director.chapter(s) == amaguri.zenbumori.Chapter.FPS) FpsPaint.flush(s);
 		});
 		PayloadTypeRegistry.serverboundPlay().register(FpsSpecialPayload.TYPE, FpsSpecialPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(FpsReadyPayload.TYPE, FpsReadyPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(FpsReadyPayload.TYPE, (payload, context) -> FpsGame.howtoRead(context.player()));
 		ServerPlayNetworking.registerGlobalReceiver(FpsSpecialPayload.TYPE, (payload, context) -> FpsGame.special(context.player()));
 		Director.register(Chapter.FPS, new FpsLogic());
 	}
