@@ -11,6 +11,10 @@ public final class FpsInit {
 
 	public static void init() {
 		FpsItems.init();
+		// ワールドの保存と同じ時点で塗りの元ブロックも保存する（再起動で塗りが残らないように）
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.BEFORE_SAVE.register((s, flush, force) -> {
+			if (amaguri.zenbumori.Director.chapter(s) == amaguri.zenbumori.Chapter.FPS) FpsPaint.flush(s);
+		});
 		PayloadTypeRegistry.serverboundPlay().register(FpsSpecialPayload.TYPE, FpsSpecialPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(FpsSpecialPayload.TYPE, (payload, context) -> FpsGame.special(context.player()));
 		Director.register(Chapter.FPS, new FpsLogic());
