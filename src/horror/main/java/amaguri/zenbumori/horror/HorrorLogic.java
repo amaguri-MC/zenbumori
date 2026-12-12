@@ -1026,6 +1026,10 @@ public final class HorrorLogic implements ChapterLogic {
 			if (!r.started && a >= 0 && a <= corridorLen + 3 && Math.abs(latLine) < 6) {
 				r.started = true;
 				r.prevA = a;
+				if (rep != null && p.getUUID().equals(rep.getUUID())) {
+					Director.telop(s, "数字のゲート！", "くぐって仲間を増やせ", 0x66DDFF, 60);
+					Spawns.sound(lv, p.position(), "entity.player.levelup", SoundSource.PLAYERS, 0.8f, 1.2f);
+				}
 			}
 			if (Double.isNaN(r.prevA)) r.prevA = a;
 			if (r.started) {
@@ -1226,19 +1230,13 @@ public final class HorrorLogic implements ChapterLogic {
 	private void updateLabel(ServerLevel lv, ServerPlayer p, int count) {
 		UUID id = p.getUUID();
 		Entity l = labels.get(id);
-		if (count <= Gates.MAX_SHOWN) {
-			if (l != null) l.discard();
-			labels.remove(id);
-			labelCount.remove(id);
-			return;
-		}
 		if (l != null && (l.isRemoved() || labelCount.getOrDefault(id, -1) != count)) {
 			l.discard();
 			l = null;
 		}
 		Vec3 at = p.position().add(0, 2.5, 0);
 		if (l == null) {
-			l = Spawns.text(lv, at, "×" + count, 0x66DDFF, 2.6f);
+			l = Spawns.text(lv, at, String.valueOf(count), 0x66DDFF, 3.0f);
 			if (l == null) return;
 			labels.put(id, l);
 			labelCount.put(id, count);
@@ -1292,14 +1290,13 @@ public final class HorrorLogic implements ChapterLogic {
 			if (body != null) body.setActorPose(ActorEntity.POSE_LYING);
 			layoutClones(s, lv);
 			Spawns.sound(lv, Stage.point("mansion.final_spawn").pos(), "block.note_block.bell", SoundSource.AMBIENT, 1.0f, 0.5f);
+			Director.telop(s, "…" + Director.heroineName(s) + "が、倒れている", "", 0xFFFFFF, 80);
 		}
-		if (!finaleDetective && t >= 60) {
+		if (!finaleDetective && t >= 110) {
 			finaleDetective = true;
-			ActorEntity det = Actors.spawn(s, Stage.point("mansion.detective"), "detective", "探偵シャロン", "horror.detective");
-			Director.telop(s, "犯人はこの中にいます！", "探偵シャロン", 0xFFFFFF, 80);
-			if (det != null) det.say("犯人はこの中にいます！", 100);
+			Actors.spawn(s, Stage.point("mansion.detective"), "detective", "探偵シャロン", "horror.detective");
 		}
-		if (t >= 190) {
+		if (t >= 130) {
 			Director.setFlag(s, KEEP, 1);
 			Director.advance(s);
 		}
