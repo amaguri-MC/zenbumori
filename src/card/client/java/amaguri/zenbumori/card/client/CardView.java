@@ -22,7 +22,9 @@ public final class CardView implements GameView {
 	static final int GOLD = 0xFF967430, GOLD_L = 0xFFDCBA60, INKC = 0xFF080609;
 	static final int[] BODY_TOP = {0xFF3A2244, 0xFF16343A, 0xFF4A1A26};
 	static final int[] BODY_BOT = {0xFF1A0E22, 0xFF0A1A1E, 0xFF220A12};
-	static final int HEROINE_CARD = 30;
+	static final int HEROINE_CARD = 30; // 亡霊の怨念（スキンを貼るカード）
+	static final String GHOST_SKIN = "ghost";
+	static final String ENEMY_NAME = "館の亡霊";
 	static final String[] KIND = {"モンスター", "魔法", "罠"};
 
 	private final CardSim s;
@@ -272,8 +274,8 @@ public final class CardView implements GameView {
 		if (art != null) sprite(g, art, 12, 30, 76, 76, (id % 8) * 48, (id / 8) * 48, 48, 48, 0xFFFFFFFF);
 		else g.fill(12, 30, 88, 106, 0xFF301830);
 		if (id == HEROINE_CARD) {
-			// 人物は描かない：ヒロインの霊のスキンを貼る
-			SkinPortrait.full(g, "heroine_ghost", 50 - 19, 31, 2.3f, false);
+			// 人物は描かない：館の亡霊のスキンを貼る
+			SkinPortrait.full(g, GHOST_SKIN, 50 - 19, 31, 2.3f, false);
 			g.fill(12, 30, 88, 106, 0x40800010);
 		}
 		// ホイル（レア以上）：斜めに走る光
@@ -567,7 +569,7 @@ public final class CardView implements GameView {
 			}
 		}
 		box(g, 110, 176, 260, 40);
-		ctxt(g, "相手：「" + s.name + "の霊」の呪いのデッキ", VW / 2f, 181, 0xFFE0B0C0, 0.9f);
+		ctxt(g, "相手：「" + ENEMY_NAME + "」の呪いのデッキ", VW / 2f, 181, 0xFFE0B0C0, 0.9f);
 		ctxt(g, "ライフ " + s.e.sides[1].maxLife + "　/　あなたのライフ 20", VW / 2f, 193, 0xFFC0B8C8, 0.8f);
 		ctxt(g, "Z: デュエル開始！", VW / 2f, 204, 0xFFFFF0C0, 0.9f);
 		help(g, "Z: デュエル開始");
@@ -907,7 +909,7 @@ public final class CardView implements GameView {
 		if (side == 1) glow(g, (int) x + 28, (int) y + 28, 40, 0x8090C0, 0.5f + 0.2f * (float) Math.sin(t * 0.1));
 		g.fill((int) x, (int) y, (int) x + 56, (int) y + 54, GOLD);
 		g.fill((int) x + 1, (int) y + 1, (int) x + 55, (int) y + 53, 0xFF0A080E);
-		SkinPortrait.face(g, side == 1 ? "heroine_ghost" : SkinPortrait.skinFor("you"), x + 4, y + 3, 48);
+		SkinPortrait.face(g, side == 1 ? GHOST_SKIN : SkinPortrait.skinFor("you"), x + 4, y + 3, 48);
 		if (side == 1) g.fill((int) x + 4, (int) y + 3, (int) x + 52, (int) y + 51, 0x40A0C0FF);
 		else g.fill((int) x + 4, (int) y + 3, (int) x + 52, (int) y + 51, 0x30000000);
 		if (hit != null && t - hit.tick() < 6) g.fill((int) x + 1, (int) y + 1, (int) x + 55, (int) y + 53, 0x80FF2020);
@@ -918,7 +920,7 @@ public final class CardView implements GameView {
 		disc(g, lx - 2, ly - 3, 3, 0x40FFFFFF);
 		ctxt(g, String.valueOf(Math.max(0, sd.life)), lx + 0.5f, ly - 4, 0xFFFFFFFF, 1f);
 		if (side == 1) {
-			String nm = s.name + "の霊";
+			String nm = ENEMY_NAME;
 			txt(g, nm, 206 - font.width(nm), 8, 0xFFE6C8DC, 1f);
 			txt(g, "手札 " + sd.hand.size(), 206 - font.width("手札 " + sd.hand.size()) * 0.75f, 18, 0xFFA898B0, 0.75f);
 		} else {
@@ -1001,8 +1003,7 @@ public final class CardView implements GameView {
 		pose.scale(sc / 2.4f, sc / 2.4f);
 		ctxt(g, "デュエル開始", 0, -12, alpha(0xFFFFE6C8, a * (1 - out)), 2.4f);
 		pose.popMatrix();
-		ctxt(g, s.name + "の霊「この扉を通りたければ…呪いのデッキで勝負よ」", 240, 132, alpha(0xFFE0B0C0, a * (1 - out)), 0.9f);
-		if (s.tries > 0) ctxt(g, "挑戦 " + (s.tries + 1) + " 回目……呪いが少し弱まっている", 240, 146, alpha(0xFF9AC8FF, a * (1 - out)), 0.8f);
+		ctxt(g, ENEMY_NAME + "「この扉を通りたければ…呪いのデッキで勝負せよ」", 240, 132, alpha(0xFFE0B0C0, a * (1 - out)), 0.9f);
 	}
 
 	private void renderEnd(GuiGraphicsExtractor g) {
@@ -1023,6 +1024,6 @@ public final class CardView implements GameView {
 		ctxt(g, s.won ? "勝利" : "敗北……", 0, -14, alpha(s.won ? 0xFFFFD860 : 0xFFFF3040, a), 3.2f);
 		pose.popMatrix();
 		ctxt(g, s.endReason, 240, 130, alpha(0xFFE8E0D8, a), 1f);
-		ctxt(g, s.won ? "扉の呪いが解けていく……" : "次は少しだけ呪いが弱まる……", 240, 146, alpha(0xFFB0A8C0, a), 0.85f);
+		ctxt(g, s.won ? "扉の呪いが解けていく……" : "扉はかたく閉ざされたまま……", 240, 146, alpha(0xFFB0A8C0, a), 0.85f);
 	}
 }
