@@ -78,13 +78,13 @@ public class FpsTests {
 		int hp = FpsMath.bossMaxHp(1);
 		// 普通の人：命中 5.5 割・撃てている割合 0.75・ピンク 4 割・ラブボム 50 秒に 1 回 → 約 4.7 分
 		double normal = FpsMath.expectedKillSeconds(hp, 0.55, 0.75, 0.4, 50);
-		check(normal >= 240 && normal <= 330, "normal " + normal);
+		check(normal >= 80 && normal <= 130, "normal " + normal); // HP 1/3 で約 1.8 分
 		// 上手い人：命中 8 割・0.85・ピンク 6 割・40 秒に 1 回 → 3 分は切る（でも 2 分は超える）
 		double great = FpsMath.expectedKillSeconds(hp, 0.80, 0.85, 0.6, 40);
-		check(great >= 100 && great <= 200, "great " + great);
+		check(great >= 30 && great <= 80, "great " + great);
 		// 下手な人：命中 4 割・0.67・ピンク 2 割・80 秒に 1 回 → 10 分以内
 		double poor = FpsMath.expectedKillSeconds(hp, 0.40, 0.67, 0.2, 80);
-		check(poor <= 600, "poor " + poor);
+		check(poor <= 220, "poor " + poor);
 		h.succeed();
 	}
 
