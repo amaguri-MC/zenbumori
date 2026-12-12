@@ -61,6 +61,7 @@ public final class FpsGame {
 		long invulnUntil = 0;
 		long lastHurt = -1000;
 		boolean squid = false;
+		boolean charged = false;
 		Vec3 freeze = null;
 
 		boolean down(long now) {
@@ -94,8 +95,8 @@ public final class FpsGame {
 	record Drop(Vec3 pos, long at) {}
 
 	static final String CURSE_LINE = "このままで済むと思わないことね…呪ってやる…！！";
-	static final int JIGEN_TICKS = 190;
-	static final int DYING_TICKS = 110;
+	static final int JIGEN_TICKS = 230;
+	static final int DYING_TICKS = 150;
 	static final int CURSE_TICKS = 46;
 	static final int DASH_TELE_TICKS = 30;
 	static final int DASH_RECOVER_TICKS = 25;
@@ -361,6 +362,12 @@ public final class FpsGame {
 		if (p == null || cells <= 0) return;
 		PS ps = ps(p);
 		ps.special = Math.min(FpsMath.SPECIAL_MAX, ps.special + cells * FpsMath.SPECIAL_PER_CELL);
+		if (ps.special >= FpsMath.SPECIAL_MAX && !ps.charged) {
+			ps.charged = true;
+			Director.effect(p, "fps.charged", "");
+			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.8f);
+			level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1, p.getZ(), 20, 0.5, 0.8, 0.5, 0.05);
+		}
 	}
 
 	static void damageBoss(double amount) {
@@ -509,6 +516,8 @@ public final class FpsGame {
 		long now = now();
 		if (ps.down(now) || ps.special < FpsMath.SPECIAL_MAX) return;
 		ps.special = 0;
+		ps.charged = false;
+		Director.telop(server, "ラブボム、はっしゃ！", p.getName().getString(), 0xFF5CA8, 30);
 		Vec3 at = new Vec3(p.getX(), p.getY() - 0.3, p.getZ());
 		FpsPaint.splat(level, at, FpsMath.BOMB_RADIUS, FpsPaint.PINK);
 		DustParticleOptions dust = new DustParticleOptions(0xFF5CA8, 2.2f);
@@ -593,7 +602,7 @@ public final class FpsGame {
 		if (squid) {
 			p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 6, 0, false, false, false));
 			p.addEffect(new MobEffectInstance(MobEffects.SPEED, 6, 2, false, false, false));
-			level.sendParticles(new DustParticleOptions(0xFF5CA8, 1.6f), p.getX(), p.getY() + 0.25, p.getZ(), 4, 0.22, 0.08, 0.22, 0.0);
+			squidShape(p);
 			ps.tank = Math.min(FpsMath.TANK_MAX, ps.tank + FpsMath.INK_REGEN_SQUID);
 		} else {
 			if (ps.squid) {
@@ -614,6 +623,26 @@ public final class FpsGame {
 			ps.hp = Math.min(FpsMath.PLAYER_MAX_HP, ps.hp + 1);
 		}
 		if (now % 2 == 0) sendHud(p, ps, now);
+	}
+
+	/** もぐっている姿：小さな三角形（先がとがったイカ形）の影が床をすべる。 */
+	private static void squidShape(ServerPlayer p) {
+		double yaw = Math.toRadians(p.getYRot());
+		double fx = -Math.sin(yaw);
+		double fz = Math.cos(yaw);
+		double sx = -fz;
+		double sz = fx;
+		DustParticleOptions d = new DustParticleOptions(0xFF5CA8, 1.1f);
+		DustParticleOptions eye = new DustParticleOptions(0xFFFFFF, 0.7f);
+		double y = p.getY() + 0.12;
+		double[][] pts = {
+			{0.6, 0}, {0.35, 0.1}, {0.35, -0.1}, {0.1, 0.2}, {0.1, -0.2}, {0.1, 0}, {-0.15, 0.3}, {-0.15, -0.3}, {-0.15, 0},
+			{-0.4, 0.15}, {-0.4, -0.15}, {-0.55, 0.05}, {-0.55, -0.05}};
+		for (double[] q : pts) {
+			level.sendParticles(d, p.getX() + fx * q[0] + sx * q[1], y, p.getZ() + fz * q[0] + sz * q[1], 1, 0, 0, 0, 0);
+		}
+		level.sendParticles(eye, p.getX() + fx * 0.3 + sx * 0.1, y + 0.05, p.getZ() + fz * 0.3 + sz * 0.1, 1, 0, 0, 0, 0);
+		level.sendParticles(eye, p.getX() + fx * 0.3 - sx * 0.1, y + 0.05, p.getZ() + fz * 0.3 - sz * 0.1, 1, 0, 0, 0, 0);
 	}
 
 	private static void sendHud(ServerPlayer p, PS ps, long now) {
@@ -712,7 +741,13 @@ public final class FpsGame {
 			level.playSound(null, b.getX(), groundY, b.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 3.0f, 0.5f);
 			b.say("ふふ…遊んであげる。", 60);
 		}
+		if (age == 190) {
+			// 着地のあとのひと呼吸 → Ready…
+			Director.telop(s, "Ready…", "", 0xFFE04A, 38);
+			level.playSound(null, center.x, groundY, center.z, SoundEvents.NOTE_BLOCK_PLING, SoundSource.MASTER, 1.5f, 1.0f);
+		}
 		if (age >= JIGEN_TICKS) {
+			level.playSound(null, center.x, groundY, center.z, SoundEvents.NOTE_BLOCK_PLING, SoundSource.MASTER, 1.5f, 1.8f);
 			step = Step.FIGHT;
 			stepStart = now;
 			nextAttack = now + 80;
@@ -723,7 +758,7 @@ public final class FpsGame {
 				p.removeEffect(MobEffects.SLOWNESS);
 				ps(p).freeze = null;
 			}
-			Director.telop(s, "ぶっとばせ！", "床をピンクに塗ろう（しゃがむと自分の色に潜れる）", 0xFF5CA8, 70);
+			Director.telop(s, "GO!", "床をピンクに塗ろう（しゃがむと自分の色に潜れる）", 0xFF5CA8, 70);
 		}
 	}
 
@@ -772,6 +807,9 @@ public final class FpsGame {
 				b.say("愛が…止まらないの…！！", 60);
 			}
 			level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 2.0f, 1.3f);
+			// 段階が変わったら少し間をあける（ツッコミしろ）
+			nextAttack = Math.max(nextAttack, now + 90);
+			INKS.removeIf(k -> k.boss);
 		}
 		List<ServerPlayer> targets = alive(players, now);
 		ServerPlayer target = nearest(targets, b.position());
@@ -1105,10 +1143,10 @@ public final class FpsGame {
 		}
 		CLONES.clear();
 		move = Move.HOVER;
-		b.say(CURSE_LINE, 150);
 		Director.objective(s, "");
-		Director.telop(s, "呪ってやる…！！", CURSE_LINE, 0xFF2040, 100);
-		level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0f, 0.5f);
+		Director.telop(s, "Finish!", "", 0xFFE04A, 40);
+		level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.NOTE_BLOCK_PLING, SoundSource.MASTER, 2.0f, 0.8f);
+		level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 1.5f, 0.7f);
 		for (ServerPlayer p : Director.party(s)) {
 			PS ps = ps(p);
 			ps.downUntil = 0;
@@ -1123,6 +1161,12 @@ public final class FpsGame {
 	private static void tickDying(MinecraftServer s, long now) {
 		long age = now - stepStart;
 		ActorEntity b = bossEntity();
+		if (age == 45 && b != null) {
+			// 「Finish!」のあとの間をおいて、捨て台詞
+			b.say(CURSE_LINE, 100);
+			Director.telop(s, "呪ってやる…！！", CURSE_LINE, 0xFF2040, 90);
+			level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0f, 0.5f);
+		}
 		if (b != null) {
 			// ゆっくり落ちる
 			double target = groundY + 0.3;

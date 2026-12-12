@@ -13,6 +13,7 @@ public final class HorrorInit {
 
 	public static void init() {
 		Director.register(Chapter.HORROR, new HorrorLogic());
+		CloneFollow.init();
 		// お札（Interaction 実体）の右クリック
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			HorrorLogic l = HorrorLogic.active;
