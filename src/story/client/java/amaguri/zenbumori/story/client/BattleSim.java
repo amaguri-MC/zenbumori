@@ -20,8 +20,8 @@ public final class BattleSim implements GameSim {
 	public static final int PLAYER_LV = 12;
 	/** 登場演出の長さ。 */
 	public static final int INTRO_TICKS = 56;
-	/** ジゲンシンカ演出の長さ（3 秒）。 */
-	public static final int JIGEN_TICKS = 60;
+	/** ジゲンシンカ演出の長さ（7 秒）：止まる 0-30 → はがれる 30-85 → 文字が迫る 65-105 → 飛び散る 105-140。 */
+	public static final int JIGEN_TICKS = 140;
 
 	public static final int PH_INTRO = 0, PH_EVENTS = 1, PH_MENU = 2, PH_MOVES = 3, PH_ITEMS = 4, PH_JIGEN = 5, PH_END = 6;
 
@@ -136,11 +136,16 @@ public final class BattleSim implements GameSim {
 			case PH_JIGEN -> {
 				if (phaseT == 1) {
 					sfx("minecraft:entity.lightning_bolt.thunder", 1.6f);
-					flashT = 10;
+					flashT = 6;
 				}
-				if (phaseT == 14) sfx("minecraft:block.glass.break", 0.6f);
-				if (phaseT == 22) sfx("minecraft:entity.generic.explode", 0.7f);
-				if (phaseT == 40) sfx("minecraft:entity.ender_dragon.growl", 1.5f);
+				if (phaseT == 32 || phaseT == 48 || phaseT == 64) sfx("minecraft:block.glass.break", 0.5f + (phaseT - 32) * 0.01f);
+				if (phaseT == 70) sfx("minecraft:entity.ender_dragon.growl", 1.2f);
+				if (phaseT == 90) sfx("minecraft:block.beacon.activate", 0.7f);
+				if (phaseT == 105) {
+					sfx("minecraft:entity.generic.explode", 0.6f);
+					sfx("minecraft:entity.lightning_bolt.thunder", 0.8f);
+				}
+				if (phaseT == 118) sfx("minecraft:entity.firework_rocket.blast", 0.6f);
 				if (phaseT >= JIGEN_TICKS) {
 					result = "jigen";
 					phase = PH_END;
@@ -218,7 +223,7 @@ public final class BattleSim implements GameSim {
 		}
 		holdT++;
 		boolean ok = In.has(pressed, In.OK);
-		if (settled() && (holdT >= (cur.text.isEmpty() ? 2 : 22) || ok && holdT >= 4)) {
+		if (settled() && (holdT >= (cur.text.isEmpty() ? 2 : cur.a > 0 && (cur.kind == E_MSG || cur.kind == E_JIGEN) ? cur.a : 22) || ok && holdT >= 4)) {
 			Ev e = cur;
 			cur = null;
 			if (e.kind == E_JIGEN) {
@@ -402,7 +407,10 @@ public final class BattleSim implements GameSim {
 	/** プレイヤーの行動の後：{NAME} の HP が 20% 以下ならジゲンシンカ、そうでなければ {NAME} の番。 */
 	private void afterPlayerAction() {
 		if (enemyHp * 5 <= ENEMY_MAX) {
-			ev(E_JIGEN, name + "「それならこれでどうかしら…\nジゲンシンカ！」", 0);
+			// 自動でも 3 秒（60 tick）で送る。OK で先送り
+			ev(E_MSG, name + "「こうなったら奥の手よ...!!進化には、メガシンカをも超える上位の進化があるの！」", 60);
+			ev(E_MSG, name + "「その名も、「ジゲンシンカ」」", 60);
+			ev(E_JIGEN, name + "「二次元から飛び出してあたしの愛をぶつけてやる！！！」", 60);
 			return;
 		}
 		enemyTurn();
