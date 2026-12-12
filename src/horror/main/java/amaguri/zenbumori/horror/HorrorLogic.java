@@ -4,6 +4,7 @@ import amaguri.zenbumori.Actors;
 import amaguri.zenbumori.ActorEntity;
 import amaguri.zenbumori.ChapterLogic;
 import amaguri.zenbumori.Director;
+import amaguri.zenbumori.ScreenGames;
 import amaguri.zenbumori.Stage;
 import amaguri.zenbumori.card.CardDuel;
 import amaguri.zenbumori.chameleon.Chameleon;
@@ -101,6 +102,10 @@ public final class HorrorLogic implements ChapterLogic {
 	private long phaseT0 = 0;
 	private long hideCalledAt = -1;
 	private boolean hideDone = false;
+	private boolean howtoShown = false;
+	private boolean howtoOpen = false;
+	private boolean boxHint = false;
+	private boolean chaseHint = false;
 	private boolean hideOpen = false;
 	private boolean hideStarted = false;
 	private boolean hideSealed = false;
@@ -184,6 +189,10 @@ public final class HorrorLogic implements ChapterLogic {
 		phaseT0 = 0;
 		hideCalledAt = -1;
 		hideDone = false;
+		howtoShown = false;
+		howtoOpen = false;
+		boxHint = false;
+		chaseHint = false;
 		hideOpen = false;
 		hideStarted = false;
 		hideSealed = false;
@@ -306,6 +315,14 @@ public final class HorrorLogic implements ChapterLogic {
 			return;
 		}
 
+		if (!howtoShown && now >= 110 && phase == Phase.EXPLORE) {
+			howtoShown = true;
+			howtoOpen = true;
+			ScreenGames.novel(s, "horror_howto", null, r -> howtoOpen = false);
+		}
+		if (howtoOpen) {
+			ghostStunUntil = now + 40;
+		}
 		updateLights(lv, ps, false);
 		keyHints(lv, now);
 		updateCheckpoints(ps);
@@ -491,6 +508,10 @@ public final class HorrorLogic implements ChapterLogic {
 			Spawns.sound(lv, at, "block.chest.open", SoundSource.PLAYERS, 0.6f, 0.5f);
 		}
 		p.sendSystemMessage(Component.literal("開かない箱を手に入れた（" + boxesGot + "/10）"), true);
+		if (!boxHint) {
+			boxHint = true;
+			Director.telop(s, "開かない箱", "何かに使えるかも…？ ほかにも落ちている", 0xAA99DD, 60);
+		}
 		p.sendSystemMessage(Component.literal("…開かない。"));
 	}
 
@@ -699,6 +720,10 @@ public final class HorrorLogic implements ChapterLogic {
 				Spawns.sound(lv, gp, "entity.ghast.warn", SoundSource.HOSTILE, 1.0f, 0.5f);
 			}
 			ghostTarget = seen.getUUID();
+			if (!chaseHint) {
+				chaseHint = true;
+				Director.telop(s, "見つかった！", "走って逃げろ（壁のかげで見失う）", 0xFF4040, 50);
+			}
 			ghostChaseUntil = now + 80;
 		}
 
@@ -1027,7 +1052,8 @@ public final class HorrorLogic implements ChapterLogic {
 				r.started = true;
 				r.prevA = a;
 				if (rep != null && p.getUUID().equals(rep.getUUID())) {
-					Director.telop(s, "数字のゲート！", "くぐって仲間を増やせ", 0x66DDFF, 60);
+					Director.telop(s, "数字のゲート！", "青は増える・赤は減る。左右どちらかをくぐって分身を増やせ", 0x66DDFF, 80);
+					Director.objective(s, "ゲートをくぐって分身を増やせ");
 					Spawns.sound(lv, p.position(), "entity.player.levelup", SoundSource.PLAYERS, 0.8f, 1.2f);
 				}
 			}
