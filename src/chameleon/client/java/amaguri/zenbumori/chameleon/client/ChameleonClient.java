@@ -10,6 +10,7 @@ import com.mojang.blaze3d.platform.Window;
 import java.io.InputStream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.core.BlockPos;
@@ -59,6 +60,9 @@ public final class ChameleonClient {
 	private static void onPhase(int old, int now) {
 		Minecraft mc = Minecraft.getInstance();
 		phaseStartMs = System.currentTimeMillis();
+		// 画面を開く・固定する前に、押しっぱなしの移動キーを離す（26.2 の gui.setScreen は離してくれず、
+		// 部屋へ歩いて入った時の「前へ」が押されたまま残って勝手に前進し続けた）
+		stopMoving();
 		if (old == Chameleon.PH_NONE && savedCamera == null) savedCamera = mc.options.getCameraType();
 		switch (now) {
 			case Chameleon.PH_PREP -> {
@@ -74,6 +78,25 @@ public final class ChameleonClient {
 			default -> {
 			}
 		}
+	}
+
+	/** 移動キーを全部離す（押しっぱなしの状態を消す）。 */
+	static void stopMoving() {
+		KeyMapping.releaseAll();
+		holdStill();
+	}
+
+	/** 今の tick だけ移動・ジャンプ・ダッシュのキーを押していないことにする。 */
+	static void holdStill() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.options == null) return;
+		mc.options.keyUp.setDown(false);
+		mc.options.keyDown.setDown(false);
+		mc.options.keyLeft.setDown(false);
+		mc.options.keyRight.setDown(false);
+		mc.options.keyJump.setDown(false);
+		mc.options.keySprint.setDown(false);
+		if (mc.player != null) mc.player.setSprinting(false);
 	}
 
 	/** かくれんぼが終わった・切断した：視点・画面・テクスチャを戻す。 */
@@ -101,6 +124,8 @@ public final class ChameleonClient {
 		if (left > 0) left--;
 		PaintState.tick();
 		if (mc.player == null) return;
+		// 鬼の番で隠れている間は動けない（サーバーも固定する。こちらでも歩く入力を消して前へ滑らないように）
+		if (phase == Chameleon.PH_SEEK && meter != -1) holdStill();
 		Window w = mc.getWindow();
 		boolean free = mc.gui.screen() == null && mc.isWindowActive();
 		boolean g = free && InputConstants.isKeyDown(w, InputConstants.KEY_G);

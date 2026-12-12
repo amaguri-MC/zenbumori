@@ -46,6 +46,8 @@ public final class Chameleon {
 	static final int SPOT_PAUSE = 40, FOUND_PAUSE = 34;
 	static final double GHOST_SPEED = 0.11;
 	static final String TAG_BODY = "chameleon.body", TAG_GHOST = "chameleon.ghost";
+	/** 鬼は館にもともと棲む幽霊（ヒロインとは別人）。 */
+	static final String GHOST_SKIN = "ghost", GHOST_NAME = "館の亡霊";
 	/** 隠れている印（プレイヤーの実体タグ。落ちて戻った時の後片付けに使う）。 */
 	static final String PLAYER_TAG = "zenbumori_chameleon";
 	static final Identifier MOD_SPEED = Zenbumori.id("chameleon_freeze_speed");
@@ -118,8 +120,7 @@ public final class Chameleon {
 		Actors.removeTag(s, "chameleon.");
 		setPhase(PH_INTRO);
 		Stage.tpAll(s, "mansion.hide_room");
-		String name = Director.heroineName(s);
-		Director.telop(s, "かくれんぼしましょ…", name + "「みつけたら……のろってあげる」", 0xD8D0FF, 80);
+		Director.telop(s, "かくれんぼしましょ…", GHOST_NAME + "「みつけたら……のろってあげる」", 0xD8D0FF, 80);
 		sfxAll("minecraft:entity.vex.ambient", 0.5f);
 		sfxAll("minecraft:ambient.cave", 0.8f);
 		Director.objective(s, "かくれんぼが始まる…");
@@ -224,7 +225,7 @@ public final class Chameleon {
 		gpauseLen = SPOT_PAUSE;
 		chasing = null;
 		if (lv != null) {
-			ghost = Actors.spawn(lv, gpos, gyaw, "heroine_ghost", null, TAG_GHOST);
+			ghost = Actors.spawn(lv, gpos, gyaw, GHOST_SKIN, GHOST_NAME, TAG_GHOST);
 			if (ghost != null) {
 				ghost.setNoAi(true);
 				ghost.setNoGravity(true);
@@ -232,7 +233,7 @@ public final class Chameleon {
 			}
 		}
 		setPhase(PH_SEEK);
-		Director.telop(s, "もういいかい…？", Director.heroineName(s) + "の霊が探しにくる！　うごかないで…", 0xFF5A6E, 70);
+		Director.telop(s, "もういいかい…？", GHOST_NAME + "が探しにくる！　うごかないで…", 0xFF5A6E, 70);
 		Director.objective(s, "うごかずにやりすごそう（C：ポーズを変えると目立つ）");
 		sfxAll("minecraft:entity.ghast.warn", 0.6f);
 		sfxAll("minecraft:entity.elder_guardian.curse", 1.2f);
@@ -436,7 +437,7 @@ public final class Chameleon {
 		if (ghost == null || ghost.isRemoved()) {
 			ServerLevel lv = Stage.level(server);
 			if (lv == null || gpos == null) return;
-			ghost = Actors.spawn(lv, gpos, gyaw, "heroine_ghost", null, TAG_GHOST);
+			ghost = Actors.spawn(lv, gpos, gyaw, GHOST_SKIN, GHOST_NAME, TAG_GHOST);
 			if (ghost == null) return;
 			ghost.setNoAi(true);
 			ghost.setNoGravity(true);

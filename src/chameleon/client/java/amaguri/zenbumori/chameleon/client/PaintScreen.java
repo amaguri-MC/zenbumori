@@ -37,6 +37,7 @@ public class PaintScreen extends Screen {
 
 	@Override
 	protected void init() {
+		ChameleonClient.stopMoving();
 		if (!OrbitCam.isActive()) {
 			OrbitCam.begin();
 			if (ClientPlayNetworking.canSend(ChameleonNet.Action.TYPE)) ClientPlayNetworking.send(new ChameleonNet.Action(20));
@@ -284,6 +285,8 @@ public class PaintScreen extends Screen {
 
 	@Override
 	public void tick() {
+		// 塗っている間は体を動かさない（W/A/S/D はカメラを回すのに使う）
+		ChameleonClient.holdStill();
 		OrbitCam.tick();
 		var w = minecraft.getWindow();
 		float dyaw = 0, dpitch = 0;
@@ -325,6 +328,7 @@ public class PaintScreen extends Screen {
 
 	@Override
 	public void removed() {
+		ChameleonClient.stopMoving();
 		PaintState.flush();
 		OrbitCam.end();
 		if (ClientPlayNetworking.canSend(ChameleonNet.Action.TYPE)) ClientPlayNetworking.send(new ChameleonNet.Action(21));
