@@ -138,6 +138,7 @@ public final class ShmupSim implements GameSim {
 		l.add("背景素材屋さんみにくる");
 		l.add("みんちりえ");
 		l.add("#立ち絵素材");
+		l.add("おもち屋");
 		l.add("#ヒロイン");
 		l.add(clip(name, 10));
 		l.add("#主人公");
