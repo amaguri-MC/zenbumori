@@ -1,0 +1,37 @@
+# END: エピローグ。成仏…と思いきや。
+@bg bg_ending
+@sfx minecraft:block.note_block.chime 0.9
+-: すべてが終わった牧場に、静かな朝がやってきた。
+@show left chibi_normal
+チビ: ……ごめんなさい。ぼく、本体ばっかりモテてずるいって、思っちゃったんだ。
+@show right heroine_ghost
+{NAME}: いいのよ。ずっと見てたもの。あなたが泣きながら走っていくところまで。
+@sfx minecraft:block.beacon.ambient 1.6
+-: {NAME}の体が、ふわり、と光の粒になってほどけはじめた。
+@show left chibi_cry
+チビ: {NAME}……？ 消えちゃうの？
+{NAME}: そうみたい。呪いの館でずっと見守って、満足しちゃったのかも。
+{NAME}: これで成仏、ね。
+-: 光の粒が、朝の空へのぼっていく。
+@wait 40
+@hide right
+@wait 20
+-: ……と、思ったそのとき。
+@sfx minecraft:entity.ghast.scream 1.8
+@flash
+@shake
+@show center heroine_ghost
+{NAME}: まだあきらめてないから！
+@show left chibi_normal
+チビ: えええええ！？
+{NAME}: 幽霊のまま付いていくわ。{PLAYER}、覚悟しておいてね。
+@hide left
+@show center heroine_ghost
+-: こうして{PLAYER}の牧場には、とびきり熱心な幽霊が住みつくことになった。
+-: 夜になるとときどき「好き！」という声がどこからか聞こえる。
+@sfx minecraft:block.note_block.bell 1.2
+-: ――おしまい。
+@hide all
+@bg none
+@wait 20
+@end
