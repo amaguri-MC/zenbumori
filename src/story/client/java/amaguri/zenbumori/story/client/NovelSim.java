@@ -26,7 +26,7 @@ public final class NovelSim implements GameSim {
 
 	/** 話者名 → 立ち絵のキャラ名（立ち絵ファイル名の前半）。 */
 	private static final String[][] SPEAKERS = {
-		{"{NAME}", "heroine"}, {"ノーリ", "shipper"}, {"ガラン", "merchant"}, {"シャロン", "detective"},
+		{"{NAME}", "heroine"}, {"ノーリ", "shipper"}, {"ガラン", "merchant"}, {"霧島", "detective"},
 		{"ワトソン", "assistant"}, {"チビ", "chibi"}};
 
 	public record LogEntry(String name, String text) {}

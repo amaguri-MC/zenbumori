@@ -464,7 +464,7 @@ public final class MysteryLogic implements ChapterLogic {
 		int ev = Evidence.count(Director.flag(s, FLAG_EV));
 		int talk = Integer.bitCount(Director.flag(s, FLAG_TALK) & 7);
 		if (ev >= Evidence.COUNT && talk >= 3) return "法廷が開かれる…";
-		if (ev >= Evidence.COUNT) return "全員に聞き込みをするか、探偵シャロンに話しかけよう";
+		if (ev >= Evidence.COUNT) return "全員に聞き込みをするか、探偵の霧島に話しかけよう";
 		return "証拠を集めよう（" + ev + "/7）　聞き込み（" + talk + "/3）";
 	}
 

@@ -165,7 +165,7 @@ public final class CourtView implements GameView {
 
 	static String nameOf(String key) {
 		if (key == null) return "";
-		if (key.startsWith("detective")) return "シャロン";
+		if (key.startsWith("detective")) return "霧島";
 		if (key.startsWith("assistant")) return "ワトソン";
 		if (key.startsWith("shipper")) return "ノーリ";
 		if (key.startsWith("merchant")) return "ガラン";
@@ -255,7 +255,7 @@ public final class CourtView implements GameView {
 			full = sim.statement();
 			color = GREEN;
 		} else if (sim.phase == CourtSim.P_PICK) {
-			name = "シャロン";
+			name = "霧島";
 			full = "犯人は……「" + sim.script().candidateNames.get(sim.sel) + "」です！";
 		} else if (sim.phase == CourtSim.P_MISS) {
 			name = "";
