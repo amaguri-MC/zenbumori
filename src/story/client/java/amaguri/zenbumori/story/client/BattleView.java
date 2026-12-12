@@ -1,6 +1,8 @@
 package amaguri.zenbumori.story.client;
 
 import amaguri.zenbumori.client.Art;
+import amaguri.zenbumori.client.ClientState;
+import amaguri.zenbumori.client.SkinPortrait;
 import amaguri.zenbumori.client.game.GameView;
 import java.util.List;
 import net.minecraft.client.gui.Font;
@@ -76,9 +78,14 @@ public final class BattleView implements GameView {
 	// ---------- 場 ----------
 
 	private void drawField(GuiGraphicsExtractor g, Font font, float t, float partial) {
-		Art.Tex bg = Art.get("story/battle_bg");
+		Art.Tex bg = Art.get("battle/bg_field");
 		if (bg != null) V.img(g, bg, 0, 0, V.W, 190, 0xFFFFFFFF);
-		else g.fillGradient(0, 0, V.W, 190, 0xFF78B4FF, 0xFF78C86E);
+		else {
+			g.fillGradient(0, 0, V.W, 110, 0xFF78B4FF, 0xFFC4E4FF);
+			g.fillGradient(0, 110, V.W, 190, 0xFF6EBE5A, 0xFF3C8A3C);
+			ellipse(g, ENEMY_X + 64, ENEMY_Y + 128, 56, 9, 0x50000000);
+			ellipse(g, PLAYER_X + 72, PLAYER_Y + 144, 66, 11, 0x50000000);
+		}
 		boolean intro = sim.phase() == BattleSim.PH_INTRO;
 		float k = intro ? Math.min(1f, sim.phaseTicks() / 34f) : 1f;
 		float ease = 1f - (1f - k) * (1f - k) * (1f - k);
@@ -87,7 +94,7 @@ public final class BattleView implements GameView {
 		int ey = ENEMY_Y + Math.round((float) Math.sin(t * 0.09f) * 1.2f) * 2;
 		boolean blink = sim.enemyHitTicks() > 0 && (sim.enemyHitTicks() / 2) % 2 == 0;
 		if (sim.enemyHitTicks() > 0) ex += (sim.enemyHitTicks() % 2 == 0) ? 3 : -3;
-		if (!blink) sprite(g, font, "story/battle_heroine", ex, ey, 64, ENEMY_S, 0xFFFFFFFF, "{NAME}");
+		if (!blink) SkinPortrait.full(g, "heroine", ex + 32, ey, 4f, false);
 		// 自分
 		int px = PLAYER_X - Math.round((1f - ease) * 220f);
 		int py = PLAYER_Y;
@@ -98,7 +105,7 @@ public final class BattleView implements GameView {
 		}
 		if (sim.playerHitTicks() > 0) px += (sim.playerHitTicks() % 2 == 0) ? 4 : -4;
 		boolean pblink = sim.playerHitTicks() > 0 && (sim.playerHitTicks() / 3) % 2 == 1;
-		if (a > 0 && !pblink) sprite(g, font, "story/battle_you_back", px, py, 48, PLAYER_S, V.argb(a, 0xFFFFFF), "あなた");
+		if (a > 0 && !pblink) SkinPortrait.full(g, "player:" + ClientState.rep, px + 36, py, 4.5f, true);
 		// 被弾の火花
 		if (sim.enemyHitTicks() > 8) spark(g, ex + 64, ey + 56, sim.enemyHitTicks());
 		if (sim.playerHitTicks() > 8) spark(g, px + 72, py + 80, sim.playerHitTicks());
@@ -109,14 +116,11 @@ public final class BattleView implements GameView {
 		}
 	}
 
-	private void sprite(GuiGraphicsExtractor g, Font font, String path, int x, int y, int size, int scale, int tint, String label) {
-		Art.Tex t = Art.get(path);
-		int s = size * scale;
-		if (t != null) V.img(g, t, x, y, s, s, tint);
-		else {
-			g.fill(x + 10, y + 10, x + s - 10, y + s, 0x66FFFFFF);
-			g.outline(x + 10, y + 10, s - 20, s - 10, 0xCCFFFFFF);
-			V.textC(g, font, label, x + s / 2, y + s / 2, 0xFFFFFFFF);
+	/** 足元の影：横長の楕円を細い帯の重ねで描く。 */
+	private static void ellipse(GuiGraphicsExtractor g, int cx, int cy, int rx, int ry, int argb) {
+		for (int dy = -ry; dy <= ry; dy++) {
+			int hw = (int) Math.round(rx * Math.sqrt(1.0 - (dy * dy) / (double) (ry * ry)));
+			g.fill(cx - hw, cy + dy, cx + hw, cy + dy + 1, argb);
 		}
 	}
 
@@ -289,7 +293,7 @@ public final class BattleView implements GameView {
 		// 奥の暗い虚空（だんだん紫に）
 		float v = Math.min(1f, lt / 36f);
 		g.fillGradient(0, 0, V.W, V.H, V.argb(1f, mix(0x000000, 0x1A0A38, v)), V.argb(1f, mix(0x000000, 0x40104A, v)));
-		Art.Tex scene = Art.get("story/battle_scene");
+		Art.Tex scene = Art.get("battle/scene");
 		int cols = 20, rows = 12, ts = 24;
 		for (int ry = 0; ry < rows; ry++) {
 			for (int cx = 0; cx < cols; cx++) {

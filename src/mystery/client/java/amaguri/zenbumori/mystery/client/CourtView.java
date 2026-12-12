@@ -1,6 +1,7 @@
 package amaguri.zenbumori.mystery.client;
 
 import amaguri.zenbumori.client.Art;
+import amaguri.zenbumori.client.SkinPortrait;
 import amaguri.zenbumori.client.Draw;
 import amaguri.zenbumori.client.Sfx;
 import amaguri.zenbumori.client.game.GameView;
@@ -121,9 +122,7 @@ public final class CourtView implements GameView {
 	// ---------- 背景・人物 ----------
 
 	private void fallbackBg(GuiGraphicsExtractor g, int w, int h) {
-		g.fillGradient(0, 0, w, h * 55 / 100, 0xFF5C463A, 0xFF7C5E4A);
-		g.fill(0, h * 55 / 100, w, h, 0xFF78603F);
-		for (int x = 0; x < w; x += Math.max(8, w / 10)) g.fill(x, 0, x + 2, h * 55 / 100, 0xFF3C2C26);
+		g.fillGradient(0, 0, w, h, 0xFF6A4A2A, 0xFF2A1A0E);
 	}
 
 	private void drawScene(GuiGraphicsExtractor g, Font font, float tt) {
@@ -160,15 +159,8 @@ public final class CourtView implements GameView {
 			img(g, t, cx - w / 2f, bottom - h, w, h, tint);
 			return;
 		}
-		float w = h * 256f / 384f;
-		float x = cx - w / 2f;
-		float y = bottom - h;
-		int body = fallbackColor(key, fallback);
-		g.fill(Math.round(x + w * 0.12f), Math.round(y + h * 0.34f), Math.round(x + w * 0.88f), Math.round(bottom), body);
-		g.fill(Math.round(x + w * 0.12f), Math.round(y + h * 0.34f), Math.round(x + w * 0.88f), Math.round(y + h * 0.37f), lighten(body));
-		g.fill(Math.round(cx - w * 0.22f), Math.round(y + h * 0.08f), Math.round(cx + w * 0.22f), Math.round(y + h * 0.32f), 0xFFFAE2C8);
-		g.fill(Math.round(cx - w * 0.22f), Math.round(y + h * 0.08f), Math.round(cx + w * 0.22f), Math.round(y + h * 0.13f), darker(body));
-		Draw.centered(g, font, nameOf(key), cx, y + h * 0.5f, WHITE, 1.0f);
+		// 画像が無い間：スキンを貼った全身
+		SkinPortrait.standing(g, key == null || key.isEmpty() ? "you" : key, cx, bottom, h);
 	}
 
 	static String nameOf(String key) {
@@ -180,26 +172,6 @@ public final class CourtView implements GameView {
 		if (key.startsWith("chibi")) return "チビ";
 		if (key.startsWith("heroine")) return "ヒロイン";
 		return key.isEmpty() ? "あなた" : key;
-	}
-
-	private static int fallbackColor(String key, int def) {
-		if (key == null) return def;
-		if (key.startsWith("detective")) return 0xFFBE466E;
-		if (key.startsWith("assistant")) return 0xFF46966E;
-		if (key.startsWith("shipper")) return 0xFF426CA8;
-		if (key.startsWith("merchant")) return 0xFFA87840;
-		if (key.startsWith("chibi")) return 0xFFD2964A;
-		return def;
-	}
-
-	private static int lighten(int c) {
-		int r = Math.min(255, ((c >> 16) & 255) + 40), gg = Math.min(255, ((c >> 8) & 255) + 40), b = Math.min(255, (c & 255) + 40);
-		return 0xFF000000 | (r << 16) | (gg << 8) | b;
-	}
-
-	private static int darker(int c) {
-		int r = ((c >> 16) & 255) * 6 / 10, gg = ((c >> 8) & 255) * 6 / 10, b = (c & 255) * 6 / 10;
-		return 0xFF000000 | (r << 16) | (gg << 8) | b;
 	}
 
 	private static void img(GuiGraphicsExtractor g, Art.Tex t, float x, float y, float w, float h, int tint) {

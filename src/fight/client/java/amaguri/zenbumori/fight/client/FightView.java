@@ -131,10 +131,12 @@ public final class FightView implements GameView {
 	}
 
 	private void drawBackground(GuiGraphicsExtractor g, int w, int h) {
-		Art.Tex bg = Art.get("fight/bg_alley");
+		Art.Tex bg = Art.get("fight/bg_stage");
 		if (bg == null) {
-			g.fillGradient(0, 0, w, h, 0xFF10122A, 0xFF301850);
-			g.fill(0, (int) (h * 0.78f), w, h, 0xFF282238);
+			int fy = (int) (h * 0.78f);
+			g.fillGradient(0, 0, w, fy, 0xFF10122A, 0xFF301850);
+			g.fillGradient(0, fy, w, h, 0xFF2E2840, 0xFF181426);
+			g.fill(0, fy, w, fy + 2, 0xFF5A4C78);
 			return;
 		}
 		// 画面いっぱいに（はみ出す分は切る）。ゆれても端が出ないよう少し大きく

@@ -1,6 +1,7 @@
 package amaguri.zenbumori.story.client;
 
 import amaguri.zenbumori.client.Art;
+import amaguri.zenbumori.client.SkinPortrait;
 import amaguri.zenbumori.client.game.GameView;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,11 +89,23 @@ public final class NovelView implements GameView {
 			// 揺れで端が見えないよう少し大きく
 			V.img(g, t, -8, -6, V.W + 16, V.H + 12, V.argb(a, 0xFFFFFF));
 		} else {
-			// 仮の背景：名前つきの半透明の枠
-			g.fillGradient(0, 0, V.W, V.H, V.argb(a, 0x3A2A5A), V.argb(a, 0xB06A5A));
-			g.fill(20, 20, V.W - 20, V.H - 90, V.argb(a * 0.25f, 0xFFFFFF));
-			V.textC(g, font, "背景: " + name, V.W / 2, 60, V.argb(a, 0xFFFFFF));
+			// 画像が無い間：場面ごとの色の上下グラデーションだけ
+			int[] c = bgColors(name);
+			g.fillGradient(0, 0, V.W, V.H, V.argb(a, c[0]), V.argb(a, c[1]));
 		}
+	}
+
+	private static int[] bgColors(String name) {
+		String n = name.startsWith("bg_") ? name.substring(3) : name;
+		return switch (n) {
+			case "farm" -> new int[] {0x6EC0F0, 0x4C9A3C};
+			case "sunset" -> new int[] {0x5A3A8A, 0xF09A4A};
+			case "mansion" -> new int[] {0x141C3C, 0x050508};
+			case "final_room" -> new int[] {0x2A1030, 0x080410};
+			case "court" -> new int[] {0x6A4A2A, 0x2A1A0E};
+			case "ending" -> new int[] {0xF0C8A0, 0x8AB0E0};
+			default -> new int[] {0x3A2A5A, 0x1A1A2A};
+		};
 	}
 
 	private void drawSprite(GuiGraphicsExtractor g, Font font, int s) {
@@ -114,10 +127,8 @@ public final class NovelView implements GameView {
 		if (t != null) {
 			V.img(g, t, x, y, sw, sh, V.argb(ease, rgb));
 		} else {
-			// 仮：名前つきの半透明の枠
-			g.fill(x + 10, y + 10, x + sw - 10, y + sh, V.argb(ease * 0.35f, rgb));
-			g.outline(x + 10, y + 10, sw - 20, sh - 10, V.argb(ease * 0.8f, 0xFFFFFF));
-			V.textC(g, font, name, SLOT_X[s], y + 60, V.argb(ease, 0xFFFFFF));
+			// 画像が無い間：スキンを貼った全身
+			SkinPortrait.standing(g, name, SLOT_X[s], y + sh, sh);
 		}
 	}
 

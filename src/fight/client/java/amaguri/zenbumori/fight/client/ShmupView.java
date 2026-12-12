@@ -147,13 +147,7 @@ public final class ShmupView implements GameView {
 	private void drawField(GuiGraphicsExtractor g, Font font, float partial) {
 		int FW = ShmupSim.FW, FH = ShmupSim.FH;
 		// 背景（ゆっくり流れる夜空）
-		Art.Tex bg = Art.get("fight/shmup_bg");
-		float scroll = (sim.t * 0.5f + partial * 0.5f) % 256;
-		if (bg != null) {
-			Draw.image(g, bg, 0, Math.round(scroll) - 256, FW, 256);
-			Draw.image(g, bg, 0, Math.round(scroll), FW, 256);
-			Draw.image(g, bg, 0, Math.round(scroll) + 256, FW, 256);
-		} else g.fill(0, 0, FW, FH, 0xFF181030);
+		g.fillGradient(0, 0, FW, FH, 0xFF10082A, 0xFF241446);
 		for (double[] st : stars) {
 			int y = (int) ((st[1] + sim.t * st[2] * 0.8) % FH);
 			int c = st[2] > 1.0 ? 0xFFFFFFFF : st[2] > 0.6 ? 0xFFB0B0E0 : 0xFF706090;

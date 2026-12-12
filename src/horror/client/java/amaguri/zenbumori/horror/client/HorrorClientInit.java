@@ -4,6 +4,7 @@ import amaguri.zenbumori.client.ClientEffects;
 import amaguri.zenbumori.client.ClientState;
 import amaguri.zenbumori.client.Draw;
 import amaguri.zenbumori.client.Sfx;
+import amaguri.zenbumori.client.SkinPortrait;
 import amaguri.zenbumori.horror.Sight;
 import java.time.LocalTime;
 import java.util.Random;
@@ -197,21 +198,20 @@ public final class HorrorClientInit {
 				g.fill(0, 0, w, h, flip ? 0xFF000000 : 0xFF300000);
 				double e = Math.min(1.0, age / 1000.0);
 				double size = h * (0.80 + 0.45 * e * e);
-				double cs = size / HorrorFace.H;
 				Random rr = new Random(age / 30);
-				int ox = (int) (w / 2.0 - HorrorFace.W * cs / 2.0 + (rr.nextInt(15) - 7) * (1 + e * 2));
-				int oy = (int) (h / 2.0 - HorrorFace.H * cs / 2.0 + (rr.nextInt(15) - 7) * (1 + e * 2));
-				for (int y = 0; y < HorrorFace.H; y++) {
-					int x = 0;
-					while (x < HorrorFace.W) {
-						int c = HorrorFace.PIXELS[y * HorrorFace.W + x];
-						int x2 = x + 1;
-						while (x2 < HorrorFace.W && HorrorFace.PIXELS[y * HorrorFace.W + x2] == c) x2++;
-						if (c != 0) {
-							g.fill(ox + (int) (x * cs), oy + (int) (y * cs), ox + (int) Math.ceil(x2 * cs), oy + (int) Math.ceil((y + 1) * cs), c);
-						}
-						x = x2;
-					}
+				int fs = (int) size;
+				int ox = (int) (w / 2.0 - fs / 2.0 + (rr.nextInt(15) - 7) * (1 + e * 2));
+				int oy = (int) (h / 2.0 - fs / 2.0 + (rr.nextInt(15) - 7) * (1 + e * 2));
+				// スキンの顔を画面いっぱいに拡大
+				SkinPortrait.face(g, "heroine_ghost", ox, oy, fs);
+				// 赤い目（図形の四角）
+				int ey0 = oy + fs * 4 / 8, ey1 = oy + fs * 5 / 8;
+				g.fill(ox + fs * 1 / 8, ey0, ox + fs * 3 / 8, ey1, 0xFFE02020);
+				g.fill(ox + fs * 5 / 8, ey0, ox + fs * 7 / 8, ey1, 0xFFE02020);
+				// ノイズ
+				for (int i = 0; i < 160; i++) {
+					int nx = rr.nextInt(w), ny = rr.nextInt(h), nw = 2 + rr.nextInt(40), nh = 1 + rr.nextInt(3);
+					g.fill(nx, ny, nx + nw, ny + nh, rr.nextBoolean() ? 0x60FFFFFF : 0x80000000);
 				}
 				if (age < 130) g.fill(0, 0, w, h, 0xB0FFFFFF);
 				for (int y = 0; y < h; y += 3) g.fill(0, y, w, y + 1, 0x30000000);
