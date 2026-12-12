@@ -21,7 +21,9 @@ public final class BattleSim implements GameSim {
 	/** 登場演出の長さ。 */
 	public static final int INTRO_TICKS = 56;
 	/** ジゲンシンカ演出の長さ（7 秒）：止まる 0-30 → はがれる 30-85 → 文字が迫る 65-105 → 飛び散る 105-140。 */
-	public static final int JIGEN_TICKS = 140;
+	public static final int JIGEN_TICKS = 200;
+	/** 最後の台詞のあと、何も起きない間（ツッコミ時間 3 秒）。 */
+	public static final int JIGEN_PAUSE = 60;
 
 	public static final int PH_INTRO = 0, PH_EVENTS = 1, PH_MENU = 2, PH_MOVES = 3, PH_ITEMS = 4, PH_JIGEN = 5, PH_END = 6;
 
@@ -33,6 +35,8 @@ public final class BattleSim implements GameSim {
 	private static final int[] ACC = {100, 90, 100, 100};
 
 	private static final int E_MSG = 0, E_SET_ENEMY = 1, E_SET_PLAYER = 2, E_JIGEN = 3, E_FAINT = 4, E_LOSE = 5, E_ATKDOWN = 6, E_SOUND = 7, E_HEAL = 8;
+
+	private static final int MANUAL = -1;
 
 	private record Ev(int kind, String text, int a) {}
 
@@ -91,8 +95,8 @@ public final class BattleSim implements GameSim {
 		String n = GameArgs.s(args, "name", "");
 		name = n.isBlank() ? "タマコ" : n;
 		retry = GameArgs.i(args, "retry", 0) == 1;
-		msg("やせいの " + name + " が\nしょうぶを しかけてきた！");
-		if (retry) msg(name + "「まだまだ！ もういっかい しょうぶよ！」");
+		ev(E_MSG, "やせいの " + name + " が\nしょうぶを しかけてきた！", MANUAL);
+		if (retry) ev(E_MSG, name + "「まだまだ！ もういっかい しょうぶよ！」", MANUAL);
 		msg("ゆけっ！ あなた！");
 		phase = PH_INTRO;
 	}
@@ -134,18 +138,18 @@ public final class BattleSim implements GameSim {
 			case PH_MOVES -> tickMoves(pressed);
 			case PH_ITEMS -> tickItems(pressed);
 			case PH_JIGEN -> {
-				if (phaseT == 1) {
+				if (phaseT == JIGEN_PAUSE + 1) {
 					sfx("minecraft:entity.lightning_bolt.thunder", 1.6f);
 					flashT = 6;
 				}
-				if (phaseT == 32 || phaseT == 48 || phaseT == 64) sfx("minecraft:block.glass.break", 0.5f + (phaseT - 32) * 0.01f);
-				if (phaseT == 70) sfx("minecraft:entity.ender_dragon.growl", 1.2f);
-				if (phaseT == 90) sfx("minecraft:block.beacon.activate", 0.7f);
-				if (phaseT == 105) {
+				if (phaseT == JIGEN_PAUSE + 32 || phaseT == JIGEN_PAUSE + 48 || phaseT == JIGEN_PAUSE + 64) sfx("minecraft:block.glass.break", 0.5f + (phaseT - JIGEN_PAUSE - 32) * 0.01f);
+				if (phaseT == JIGEN_PAUSE + 70) sfx("minecraft:entity.ender_dragon.growl", 1.2f);
+				if (phaseT == JIGEN_PAUSE + 90) sfx("minecraft:block.beacon.activate", 0.7f);
+				if (phaseT == JIGEN_PAUSE + 105) {
 					sfx("minecraft:entity.generic.explode", 0.6f);
 					sfx("minecraft:entity.lightning_bolt.thunder", 0.8f);
 				}
-				if (phaseT == 118) sfx("minecraft:entity.firework_rocket.blast", 0.6f);
+				if (phaseT == JIGEN_PAUSE + 118) sfx("minecraft:entity.firework_rocket.blast", 0.6f);
 				if (phaseT >= JIGEN_TICKS) {
 					result = "jigen";
 					phase = PH_END;
@@ -223,7 +227,10 @@ public final class BattleSim implements GameSim {
 		}
 		holdT++;
 		boolean ok = In.has(pressed, In.OK);
-		if (settled() && (holdT >= (cur.text.isEmpty() ? 2 : cur.a > 0 && (cur.kind == E_MSG || cur.kind == E_JIGEN) ? cur.a : 22) || ok && holdT >= 4)) {
+		boolean manual = cur.a == MANUAL && (cur.kind == E_MSG || cur.kind == E_JIGEN);
+		// 手動の台詞は Z で送る（自動では送らない）。最低 2 秒は読む間を残す
+		boolean go = manual ? ok && holdT >= 40 : holdT >= (cur.text.isEmpty() ? 2 : 22) || ok && holdT >= 4;
+		if (settled() && go) {
 			Ev e = cur;
 			cur = null;
 			if (e.kind == E_JIGEN) {
@@ -407,10 +414,10 @@ public final class BattleSim implements GameSim {
 	/** プレイヤーの行動の後：{NAME} の HP が 20% 以下ならジゲンシンカ、そうでなければ {NAME} の番。 */
 	private void afterPlayerAction() {
 		if (enemyHp * 5 <= ENEMY_MAX) {
-			// 自動でも 3 秒（60 tick）で送る。OK で先送り
-			ev(E_MSG, name + "「こうなったら奥の手よ...!!進化には、メガシンカをも超える上位の進化があるの！」", 60);
-			ev(E_MSG, name + "「その名も、「ジゲンシンカ」」", 60);
-			ev(E_JIGEN, name + "「二次元から飛び出してあたしの愛をぶつけてやる！！！」", 60);
+			// Z で送る（自動送りはしない）
+			ev(E_MSG, name + "「こうなったら奥の手よ...!!進化には、メガシンカをも超える上位の進化があるの！」", MANUAL);
+			ev(E_MSG, name + "「その名も、「ジゲンシンカ」」", MANUAL);
+			ev(E_JIGEN, name + "「二次元から飛び出してあたしの愛をぶつけてやる！！！」", MANUAL);
 			return;
 		}
 		enemyTurn();

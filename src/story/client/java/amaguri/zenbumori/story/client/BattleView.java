@@ -280,7 +280,13 @@ public final class BattleView implements GameView {
 	// ---------- ジゲンシンカ：四角いピクセルに崩れて手前に飛び散る ----------
 
 	private void drawShatter(GuiGraphicsExtractor g, Font font, float t, float partial) {
-		float lt = sim.phaseTicks() + partial;
+		float lt = sim.phaseTicks() + partial - BattleSim.JIGEN_PAUSE;
+		if (lt < 0f) {
+			// 最後の台詞のあとの間：画面は止まったまま
+			drawField(g, font, sim.tickCount() - sim.phaseTicks(), 0f);
+			drawUiFrozen(g, font);
+			return;
+		}
 		int cols = 20, rows = 12, ts = 24;
 		// 奥の虚空（暗い紫）
 		float v = Math.min(1f, lt / 80f);

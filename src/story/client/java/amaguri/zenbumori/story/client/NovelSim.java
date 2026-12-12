@@ -126,7 +126,7 @@ public final class NovelSim implements GameSim {
 			case M_TEXT -> tickText(pressed);
 			case M_WAIT -> {
 				waitT -= skipHeld ? 4 : 1;
-				if (waitT <= 0 || In.has(pressed, In.OK)) mode = M_RUN;
+				if (waitT <= 0) mode = M_RUN; // 間（ツッコミ時間）は OK では飛ばせない。SKIP 中だけ速い
 			}
 			case M_CHOICE -> tickChoice(pressed);
 			case M_PICKED -> {
