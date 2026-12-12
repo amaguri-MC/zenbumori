@@ -1,9 +1,198 @@
 package amaguri.zenbumori.fight;
 
-/** 担当: fight。入口（シグネチャは変えない）。 */
+import amaguri.zenbumori.Chapter;
+import amaguri.zenbumori.ChapterLogic;
+import amaguri.zenbumori.Director;
+import amaguri.zenbumori.ScreenGames;
+import amaguri.zenbumori.Stage;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+
+/** 担当: fight。FIGHT（格闘）・CREDITS（弾幕エンドロール）・END（エピローグ）の進行。 */
 public final class FightInit {
+	/** 負けた回数（flag）。敵の強さに効く（0 回目はほぼ負ける強さ）。 */
+	public static final String TRIES = "fight.tries";
+
 	private FightInit() {}
 
 	public static void init() {
+		Director.register(Chapter.FIGHT, new FightLogic());
+		Director.register(Chapter.CREDITS, new CreditsLogic());
+		Director.register(Chapter.END, new EndLogic());
+	}
+
+	/** みんなを画面ゲームの間の立ち位置へ。 */
+	static void gather(MinecraftServer s) {
+		Director.setGameModeAll(s, GameType.ADVENTURE);
+		Stage.tpAll(s, "track.watch");
+	}
+
+	static void gatherOne(ServerPlayer p) {
+		p.setGameMode(GameType.ADVENTURE);
+		Stage.tp(p, "track.watch");
+	}
+
+	/** ---- FIGHT ---- */
+	static final class FightLogic implements ChapterLogic {
+		private int stage; // 0=待つ 1=格闘中 2=勝った（進む待ち） 3=負けた（やり直し待ち）
+		private long at;
+
+		@Override
+		public void enter(MinecraftServer s) {
+			stage = 0;
+			at = 0;
+			Director.setFlag(s, TRIES, 0);
+			gather(s);
+			Director.objective(s, "格闘：巨大化したチビを倒せ（2本先取）");
+			Director.telop(s, "FIGHT", "巨大化したチビが暴れだした！", 0xFF5040, 50);
+		}
+
+		@Override
+		public void tick(MinecraftServer s) {
+			long now = Director.chapterTicks();
+			switch (stage) {
+				case 0 -> {
+					if (now >= 60 && !Director.party(s).isEmpty()) {
+						start(s);
+						stage = 1;
+					}
+				}
+				case 2 -> {
+					if (now >= at) Director.advance(s);
+				}
+				case 3 -> {
+					if (now >= at) {
+						start(s);
+						stage = 1;
+					}
+				}
+				default -> {}
+			}
+		}
+
+		private void start(MinecraftServer s) {
+			ServerPlayer rep = Director.rep(s);
+			Map<String, String> a = new LinkedHashMap<>();
+			a.put("skin", rep == null ? "" : rep.getUUID().toString());
+			a.put("tries", Integer.toString(Director.flag(s, TRIES)));
+			a.put("name", Director.heroineName(s));
+			ScreenGames.start(s, "fight", a, r -> done(s, r));
+		}
+
+		private void done(MinecraftServer s, String result) {
+			if (Director.chapter(s) != Chapter.FIGHT) return;
+			if ("lose".equals(result)) {
+				int n = Director.addFlag(s, TRIES, 1);
+				Director.telop(s, "コンティニュー？", "負けるたびに、チビは少し弱くなる（" + n + "回目）", 0x80A0FF, 50);
+				at = Director.chapterTicks() + 60;
+				stage = 3;
+			} else {
+				Director.telop(s, "勝った！", "チビが元の大きさに戻っていく……", 0xFFE060, 70);
+				Director.objective(s, "");
+				at = Director.chapterTicks() + 80;
+				stage = 2;
+			}
+		}
+
+		@Override
+		public void join(ServerPlayer p) {
+			gatherOne(p);
+		}
+
+		@Override
+		public void exit(MinecraftServer s) {
+			stage = 0;
+		}
+	}
+
+	/** ---- CREDITS ---- */
+	static final class CreditsLogic implements ChapterLogic {
+		private int stage; // 0=待つ 1=遊び中 2=終わり待ち
+		private long at;
+
+		@Override
+		public void enter(MinecraftServer s) {
+			stage = 0;
+			gather(s);
+			Director.objective(s, "エンドロール：流れてくる文字を撃て！");
+			Director.telop(s, "STAFF ROLL", "エンドロール", 0xFFD070, 50);
+		}
+
+		@Override
+		public void tick(MinecraftServer s) {
+			long now = Director.chapterTicks();
+			if (stage == 0 && now >= 50 && !Director.party(s).isEmpty()) {
+				ServerPlayer rep = Director.rep(s);
+				Map<String, String> a = new LinkedHashMap<>();
+				a.put("name", Director.heroineName(s));
+				a.put("player", rep == null ? "あなた" : rep.getName().getString());
+				ScreenGames.start(s, "shmup", a, r -> {
+					if (Director.chapter(s) != Chapter.CREDITS) return;
+					at = Director.chapterTicks() + 20;
+					stage = 2;
+				});
+				stage = 1;
+			} else if (stage == 2 && now >= at) {
+				Director.advance(s);
+			}
+		}
+
+		@Override
+		public void join(ServerPlayer p) {
+			gatherOne(p);
+		}
+
+		@Override
+		public void exit(MinecraftServer s) {
+			stage = 0;
+		}
+	}
+
+	/** ---- END ---- */
+	static final class EndLogic implements ChapterLogic {
+		private int stage; // 0=待つ 1=ノベル中 2=おしまい表示中
+		private long at;
+
+		@Override
+		public void enter(MinecraftServer s) {
+			stage = 0;
+			gather(s);
+			Director.objective(s, "");
+		}
+
+		@Override
+		public void tick(MinecraftServer s) {
+			long now = Director.chapterTicks();
+			if (stage == 0 && now >= 30 && !Director.party(s).isEmpty()) {
+				stage = 1;
+				ScreenGames.novel(s, "story_ending", null, r -> {
+					if (Director.chapter(s) != Chapter.END) return;
+					Director.telop(s, "おしまい", "ご遊戯ありがとうございました", 0xFFE060, 180);
+					Director.setGameModeAll(s, GameType.ADVENTURE);
+					Stage.tpAll(s, "farm.spawn");
+					at = Director.chapterTicks() + 220;
+					stage = 2;
+				});
+			} else if (stage == 2 && now >= at) {
+				// もう一度遊べるように待機へ戻す
+				Director.goTo(s, Chapter.IDLE);
+			}
+		}
+
+		@Override
+		public void join(ServerPlayer p) {
+			if (stage == 2) {
+				p.setGameMode(GameType.ADVENTURE);
+				Stage.tp(p, "farm.spawn");
+			} else gatherOne(p);
+		}
+
+		@Override
+		public void exit(MinecraftServer s) {
+			stage = 0;
+		}
 	}
 }
