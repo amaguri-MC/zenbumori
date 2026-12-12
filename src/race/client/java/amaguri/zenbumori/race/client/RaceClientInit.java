@@ -51,7 +51,7 @@ public final class RaceClientInit {
 		// レース中はバニラの HUD を隠す
 		Identifier[] hide = {VanillaHudElements.HOTBAR, VanillaHudElements.ARMOR_BAR, VanillaHudElements.HEALTH_BAR, VanillaHudElements.FOOD_BAR,
 			VanillaHudElements.AIR_BAR, VanillaHudElements.MOUNT_HEALTH, VanillaHudElements.INFO_BAR, VanillaHudElements.EXPERIENCE_LEVEL,
-			VanillaHudElements.CROSSHAIR, VanillaHudElements.HELD_ITEM_TOOLTIP, VanillaHudElements.MOB_EFFECTS};
+			VanillaHudElements.CROSSHAIR, VanillaHudElements.HELD_ITEM_TOOLTIP, VanillaHudElements.MOB_EFFECTS, VanillaHudElements.OVERLAY_MESSAGE};
 		for (Identifier id : hide) {
 			if (id == null) continue;
 			HudElementRegistry.replaceElement(id, old -> (HudElement) (g, delta) -> {

@@ -264,7 +264,7 @@ public final class RaceHud {
 
 	private static void drawSpeed(GuiGraphicsExtractor g, Font font, int h) {
 		double kmh = KartControl.speed * 5.0;
-		int x = 12, y = h - 52;
+		int x = 12, y = h - 66;
 		// ゲージ（斜めの棒）
 		int bars = 16;
 		int lit = (int) Math.round(Mth.clamp(kmh / 160.0, 0, 1) * bars);
