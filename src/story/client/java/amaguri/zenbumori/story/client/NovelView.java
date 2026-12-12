@@ -129,6 +129,8 @@ public final class NovelView implements GameView {
 		// 画像の実寸に関係なく、高さは画面の約 80% に固定（縦横比は画像に合わせる。仮は 64×96）
 		int sh = Math.round(V.H * 0.8f);
 		Art.Tex t = Art.get("novel/" + name);
+		// 表情差分が無ければ同じ人物の _normal で代用（1 枚だけ入れても全場面に出る）
+		if (t == null && name.contains("_")) t = Art.get("novel/" + name.substring(0, name.indexOf('_')) + "_normal");
 		int sw = t != null && t.h() > 0 ? Math.round(sh * t.w() / (float) t.h()) : Math.round(sh * 2f / 3f);
 		int x = SLOT_X[s] - sw / 2;
 		int y = V.H - sh + Math.round((1f - ease) * 12f);
