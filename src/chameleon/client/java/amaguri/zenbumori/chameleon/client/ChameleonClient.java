@@ -70,14 +70,14 @@ public final class ChameleonClient {
 			case Chameleon.PH_PREP -> {
 				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 				// 1 回目は遊び方（キーで閉じる→お絵描き）。2 回目からは短い 1 行だけ
-				if (mc.gui.screen() == null) {
-					if (!howtoShown) {
-						howtoShown = true;
-						mc.gui.setScreen(new HowToScreen());
-					} else {
-						Hints.show("retry", "体をぬって隠れよう！ G：お絵かき　V：色をひろう");
-						mc.gui.setScreen(new PaintScreen());
-					}
+				// （遊び方を閉じるまでサーバーは準備の 60 秒を止めて待つ）
+				if (!howtoShown) {
+					howtoShown = true;
+					mc.gui.setScreen(new HowToScreen());
+				} else {
+					rulesRead();
+					Hints.show("retry", "体をぬって隠れよう！ G：お絵かき　V：色をひろう");
+					if (mc.gui.screen() == null) mc.gui.setScreen(new PaintScreen());
 				}
 			}
 			case Chameleon.PH_SEEK -> {
@@ -90,6 +90,16 @@ public final class ChameleonClient {
 			default -> {
 			}
 		}
+	}
+
+	/** 遊び方を閉じたことをサーバーへ（全員そろうと準備の 60 秒が始まる）。 */
+	static void rulesRead() {
+		if (ClientPlayNetworking.canSend(ChameleonNet.Action.TYPE)) ClientPlayNetworking.send(new ChameleonNet.Action(30));
+	}
+
+	/** 準備のタイマーが止まっている（遊び方を読んでいる人を待っている）。 */
+	static boolean waitingRules() {
+		return phase == Chameleon.PH_PREP && meter == -2;
 	}
 
 	/** 移動キーを全部離す（押しっぱなしの状態を消す）。 */
@@ -133,7 +143,7 @@ public final class ChameleonClient {
 
 	static void tick(Minecraft mc) {
 		if (phase == Chameleon.PH_NONE) return;
-		if (left > 0) left--;
+		if (left > 0 && !waitingRules()) left--;
 		PaintState.tick();
 		if (mc.player == null) return;
 		// 鬼の番で隠れている間は動けない（サーバーも固定する。こちらでも歩く入力を消して前へ滑らないように）

@@ -51,7 +51,7 @@ public class HowToScreen extends Screen {
 		y = section(g, "かち・まけ", PINK, new String[] {"見つかると「みーつけた！」。最後まで見つからなければ にげきり！",
 			"亡霊の目に入ったのに気づかれないと「みおとされた回数」が増えてランキングに。"}, lx, y, pw);
 		section(g, "コツ", YELLOW, new String[] {"背中にくる壁の色をスポイトでひろってぬり、その壁の前でじっとしよう。動くと目立つ！"}, lx, y, pw);
-		if ((age / 500) % 2 == 0 || age < 600) Draw.centered(g, font, "キーを押して はじめる", W / 2f, y0 + ph - 13, CREAM, 1f);
+		if ((age / 500) % 2 == 0 || age < 600) Draw.centered(g, font, "キーを押して はじめる（みんなが閉じたら 60 秒スタート）", W / 2f, y0 + ph - 13, CREAM, 1f);
 		Hud.drawTelop(g, font, W, H);
 	}
 
@@ -72,8 +72,12 @@ public class HowToScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
 	}
 
+	private boolean closed = false;
+
 	private void close() {
-		if (System.currentTimeMillis() - openMs < 400) return; // 押しっぱなしで一瞬で閉じないように
+		if (System.currentTimeMillis() - openMs < 400 || closed) return; // 押しっぱなしで一瞬で閉じないように
+		closed = true;
+		ChameleonClient.rulesRead();
 		Sfx.play("minecraft:ui.button.click", 1.2f);
 		minecraft.gui.setScreen(ChameleonClient.phase == Chameleon.PH_PREP ? new PaintScreen() : null);
 	}
@@ -93,6 +97,18 @@ public class HowToScreen extends Screen {
 	@Override
 	public void tick() {
 		ChameleonClient.holdStill();
+		// 放置対策：2 分で自動で閉じる
+		if (System.currentTimeMillis() - openMs > 120_000) close();
+	}
+
+	@Override
+	public void removed() {
+		// 別の画面に置き換えられた時も「読んだ」ことにする（準備が止まったままにならないように）
+		if (!closed) {
+			closed = true;
+			ChameleonClient.rulesRead();
+		}
+		super.removed();
 	}
 
 	@Override

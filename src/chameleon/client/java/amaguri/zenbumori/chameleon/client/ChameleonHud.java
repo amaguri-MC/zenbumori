@@ -42,6 +42,13 @@ final class ChameleonHud {
 	// ---------- 残り時間 ----------
 
 	private static void drawCountdown(GuiGraphicsExtractor g, Font font, int W, long now, boolean seek) {
+		if (ChameleonClient.waitingRules()) {
+			String s = "みんなが遊び方を読んでいます…";
+			int w = font.width(s) + 16;
+			Pop.chip(g, W / 2 - w / 2, 6, W / 2 + w / 2, 22, 0xFF2B2040, INK);
+			g.text(font, s, W / 2 - font.width(s) / 2, 10, CREAM, true);
+			return;
+		}
 		int left = ChameleonClient.left;
 		int secs = (int) Math.ceil(left / 20.0);
 		boolean hurry = secs <= 10;
