@@ -101,6 +101,14 @@ public final class HorrorLogic implements ChapterLogic {
 	private long phaseT0 = 0;
 	private long hideCalledAt = -1;
 	private boolean hideDone = false;
+	private boolean hideOpen = false;
+	private boolean hideStarted = false;
+	private boolean hideSealed = false;
+	private final List<BlockPos> hidePos = new ArrayList<>();
+	private final List<BlockState> hideStates = new ArrayList<>();
+	private double ghostBps = 4.3;
+	private double ghostAttr = 0.1;
+	private Vec3 ghostSpeedPos = null;
 	private int keysGot = 0;
 	private final List<KeyEnt> keys = new ArrayList<>();
 	private boolean doorOpen = false;
@@ -176,6 +184,12 @@ public final class HorrorLogic implements ChapterLogic {
 		phaseT0 = 0;
 		hideCalledAt = -1;
 		hideDone = false;
+		hideOpen = false;
+		hideStarted = false;
+		hideSealed = false;
+		hidePos.clear();
+		hideStates.clear();
+		CloneFollow.reset();
 		keysGot = 0;
 		keys.clear();
 		boxes.clear();
@@ -230,6 +244,9 @@ public final class HorrorLogic implements ChapterLogic {
 		ServerLevel lv = Stage.level(s);
 		clearLights(lv, true);
 		restoreDoor(lv);
+		if (lv != null) for (int i = 0; i < hidePos.size(); i++) lv.setBlock(hidePos.get(i), hideStates.get(i), 2);
+		hidePos.clear();
+		hideStates.clear();
 		clearSavedLights(s, lv);
 		if (lv != null) Spawns.sweep(lv);
 		keys.clear();
@@ -272,6 +289,7 @@ public final class HorrorLogic implements ChapterLogic {
 			return;
 		}
 
+		hideTrigger(lv, ps, now);
 		hideSequence(s, lv, ps, now);
 		duelSequence(s, now);
 		cham = Chameleon.isRunning() || phase == Phase.HIDE;
@@ -291,6 +309,8 @@ public final class HorrorLogic implements ChapterLogic {
 		updateLights(lv, ps, false);
 		keyHints(lv, now);
 		updateCheckpoints(ps);
+		sealHide(lv, ps);
+		keepOutOfFinalRoom(s, ps);
 		ghostTick(s, lv, ps, now);
 		respawns(s, now);
 		gatesTick(s, lv, ps, now);
@@ -335,7 +355,8 @@ public final class HorrorLogic implements ChapterLogic {
 		}
 		if (doorHit != null && target == doorHit) {
 			if (phase == Phase.EXPLORE && !doorOpen) {
-				if (keysGot < KEYS_NEEDED) p.sendSystemMessage(Component.literal("扉は閉ざされている…（お札 " + keysGot + "/" + KEYS_NEEDED + "）"), true);
+				if (!hideDone) p.sendSystemMessage(Component.literal("扉は固く閉ざされている…"), true);
+				else if (keysGot < KEYS_NEEDED) p.sendSystemMessage(Component.literal("扉は閉ざされている…（お札 " + keysGot + "/" + KEYS_NEEDED + "）"), true);
 				else startDuel(p.level().getServer());
 			}
 			return InteractionResult.SUCCESS;
@@ -364,16 +385,85 @@ public final class HorrorLogic implements ChapterLogic {
 		}
 		Director.telop(s, "お札 " + keysGot + "/" + KEYS_NEEDED, "", 0xFFD040, 40);
 		Director.objective(s, "お札を探せ（" + keysGot + "/" + KEYS_NEEDED + "）");
-		if (keysGot == 2 && !hideDone && phase == Phase.EXPLORE) {
-			phase = Phase.HIDE_INTRO;
-			phaseT0 = Director.chapterTicks();
-			ghostSay("かくれんぼしましょ…見つけたら呪う…");
-			Director.telop(s, "かくれんぼしましょ…", "見つけたら、呪う…", 0xFF3030, 70);
-			Director.objective(s, "");
-		} else if (keysGot >= KEYS_NEEDED) {
-			Director.telop(s, "お札が揃った", "最後の扉を調べよう", 0xFFD040, 60);
-			Director.objective(s, "最後の扉を調べろ");
+		if (keysGot >= KEYS_NEEDED) {
+			openHideDoor(s, lv);
 		}
+	}
+
+	/** お札 3 枚で隠れ部屋の入口（mansion.hide_door）が開く。 */
+	private void openHideDoor(MinecraftServer s, ServerLevel lv) {
+		if (hideOpen) return;
+		hideOpen = true;
+		Director.telop(s, "隠れ部屋の入口が開いた…", "ここから先は、逃げられない", 0xCC2020, 80);
+		Director.objective(s, "隠れ部屋へ入れ");
+		if (lv == null || !Stage.hasPoint("mansion.hide_door")) return;
+		Stage.Point hd = Stage.point("mansion.hide_door");
+		BlockPos start = hd.block();
+		BlockPos found = null;
+		BlockPos[] tries = {start, start.below(), start.above(), start.north(), start.south(), start.east(), start.west()};
+		for (BlockPos t0 : tries) {
+			if (!lv.getBlockState(t0).isAir()) {
+				found = t0;
+				break;
+			}
+		}
+		if (found != null) {
+			Block target = lv.getBlockState(found).getBlock();
+			Set<BlockPos> seen = new HashSet<>();
+			Deque<BlockPos> q = new ArrayDeque<>();
+			q.add(found);
+			seen.add(found);
+			while (!q.isEmpty() && hidePos.size() < 160) {
+				BlockPos c = q.poll();
+				BlockState st = lv.getBlockState(c);
+				if (!st.is(target)) continue;
+				hidePos.add(c.immutable());
+				hideStates.add(st);
+				for (Direction d : Direction.values()) {
+					BlockPos n = c.relative(d);
+					if (seen.add(n)) q.add(n);
+				}
+			}
+			for (BlockPos c : hidePos) lv.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+		}
+		Spawns.sound(lv, hd.pos(), "block.iron_door.open", SoundSource.BLOCKS, 1.2f, 0.6f);
+	}
+
+	/** 隠れ部屋に入ったら必ずかくれんぼが始まる。 */
+	private void hideTrigger(ServerLevel lv, List<ServerPlayer> ps, long now) {
+		if (!hideOpen || hideStarted || phase != Phase.EXPLORE) return;
+		if (!Stage.hasPoint("mansion.hide_room")) {
+			hideStarted = true;
+			hideDone = true;
+			return;
+		}
+		Vec3 c = Stage.point("mansion.hide_room").pos();
+		for (ServerPlayer p : ps) {
+			double dx = p.getX() - c.x, dz = p.getZ() - c.z;
+			if (dx * dx + dz * dz < 6.5 * 6.5 && Math.abs(p.getY() - c.y) < 4) {
+				hideStarted = true;
+				phase = Phase.HIDE_INTRO;
+				phaseT0 = now;
+				if (ghost == null || ghost.isRemoved()) spawnGhost(lv);
+				ghostSay("かくれんぼしましょ…見つけたら呪う…");
+				Director.telop(Director.server(), "かくれんぼしましょ…", "見つけたら、呪う…", 0xFF3030, 70);
+				Director.objective(Director.server(), "");
+				return;
+			}
+		}
+	}
+
+	/** かくれんぼのあと、全員が廊下に入ったら隠れ部屋の入口をもう一度塞ぐ（戻れない）。 */
+	private void sealHide(ServerLevel lv, List<ServerPlayer> ps) {
+		if (!hideDone || hideSealed || hidePos.isEmpty() || gateCenters.isEmpty() || ps.isEmpty()) return;
+		for (ServerPlayer p : ps) {
+			if (along(p.position()) < 2.0) return;
+			for (BlockPos b : hidePos) {
+				if (p.position().distanceToSqr(b.getX() + 0.5, b.getY(), b.getZ() + 0.5) < 9.0) return;
+			}
+		}
+		hideSealed = true;
+		for (int i = 0; i < hidePos.size(); i++) lv.setBlock(hidePos.get(i), hideStates.get(i), 3);
 	}
 
 	private void spawnBoxes(ServerLevel lv) {
@@ -547,8 +637,8 @@ public final class HorrorLogic implements ChapterLogic {
 				ghostChaseUntil = 0;
 				ghostTarget = null;
 				for (ServerPlayer p : ps) checkpoint.merge(p.getUUID(), 0, Math::max);
-				Director.objective(s, "お札を探せ（" + keysGot + "/" + KEYS_NEEDED + "）");
-				Director.telop(s, "…見つかっちゃった？", "お札はあと " + (KEYS_NEEDED - keysGot) + " 枚", 0xCC2020, 50);
+				Director.objective(s, "廊下の先の扉へ");
+				Director.telop(s, "…見つかっちゃった？", "奥の廊下へ進め", 0xCC2020, 50);
 			}
 		}
 	}
@@ -558,10 +648,11 @@ public final class HorrorLogic implements ChapterLogic {
 	private void spawnGhost(ServerLevel lv) {
 		List<Stage.Point> path = Stage.points("mansion.ghost_path");
 		Stage.Point at = path.isEmpty() ? Stage.point("mansion.hide_room") : path.get(Math.floorMod(ghostIdx, path.size()));
-		ActorEntity g = Actors.spawn(lv, at.pos(), at.yaw(), "heroine_ghost", null, "horror.ghost");
+		ActorEntity g = Actors.spawn(lv, at.pos(), at.yaw(), "ghost", "館の亡霊", "horror.ghost");
 		if (g == null) return;
 		g.setActorPose(ActorEntity.POSE_ARMS_UP);
-		setSpeed(g, GHOST_PATROL_SPEED);
+		ghostAttr = 0.1;
+		setSpeed(g, ghostAttr);
 		ghost = g;
 		ghostLastPos = g.position();
 	}
@@ -613,7 +704,24 @@ public final class HorrorLogic implements ChapterLogic {
 
 		if (now < ghostStunUntil) {
 			ghost.getNavigation().stop();
+			ghostSpeedPos = null;
 			return;
+		}
+		// 実速度（ブロック/秒）を測って、目標（巡回 4.2・追跡 5.0）に合わせる
+		if (now % 10 == 0) {
+			if (ghostSpeedPos != null && !ghost.getNavigation().isDone()) {
+				double dx = gp.x - ghostSpeedPos.x, dz = gp.z - ghostSpeedPos.z;
+				double bps = Math.sqrt(dx * dx + dz * dz) / 0.5;
+				if (bps > 0.4) {
+					double k = Math.max(0.75, Math.min(1.35, ghostBps / bps));
+					ghostAttr = Math.max(0.03, Math.min(0.6, ghostAttr * k));
+					setSpeed(ghost, ghostAttr);
+				} else if (bps < 0.05) {
+					ghostAttr = Math.min(0.6, ghostAttr * 1.1);
+					setSpeed(ghost, ghostAttr);
+				}
+			}
+			ghostSpeedPos = gp;
 		}
 
 		ServerPlayer tgt = null;
@@ -625,13 +733,13 @@ public final class HorrorLogic implements ChapterLogic {
 		if (tgt == null) ghostTarget = null;
 
 		if (tgt != null) {
-			setSpeed(ghost, GHOST_CHASE_SPEED);
+			ghostBps = 5.0;
 			Vec3 tp = tgt.position();
 			if (now % 4 == 0) ghost.getNavigation().moveTo(tp.x, tp.y, tp.z, 1.0);
 			double dx = tp.x - gp.x, dz = tp.z - gp.z;
 			if (dx * dx + dz * dz < 1.3 * 1.3 && Math.abs(tp.y - gp.y) < 2.2) catchPlayer(s, lv, tgt, now);
 		} else {
-			setSpeed(ghost, GHOST_PATROL_SPEED);
+			ghostBps = 4.2;
 			if (!path.isEmpty()) {
 				Stage.Point wp = path.get(Math.floorMod(ghostIdx, path.size()));
 				double dx = wp.pos().x - gp.x, dz = wp.pos().z - gp.z;
@@ -710,7 +818,11 @@ public final class HorrorLogic implements ChapterLogic {
 	private List<Stage.Point> cpPoints() {
 		List<Stage.Point> l = new ArrayList<>();
 		l.add(Stage.point("mansion.spawn"));
-		l.addAll(Stage.points("mansion.checkpoints"));
+		for (Stage.Point c : Stage.points("mansion.checkpoints")) {
+			if (Stage.hasPoint("mansion.final_spawn") && c.pos().distanceToSqr(Stage.point("mansion.final_spawn").pos()) < 12.0 * 12.0) continue;
+			if (Stage.hasPoint("mansion.body") && c.pos().distanceToSqr(Stage.point("mansion.body").pos()) < 12.0 * 12.0) continue;
+			l.add(c);
+		}
 		return l;
 	}
 
@@ -718,6 +830,20 @@ public final class HorrorLogic implements ChapterLogic {
 		List<Stage.Point> l = cpPoints();
 		int i = Math.min(checkpoint.getOrDefault(p.getUUID(), 0), l.size() - 1);
 		return l.get(Math.max(0, i));
+	}
+
+	/** カードで勝つまで最後の部屋には入れない（入っていたら復帰地点へ戻す）。 */
+	private void keepOutOfFinalRoom(MinecraftServer s, List<ServerPlayer> ps) {
+		if (doorOpen || !Stage.hasPoint("mansion.final_spawn")) return;
+		Vec3 f = Stage.point("mansion.final_spawn").pos();
+		for (ServerPlayer p : ps) {
+			Vec3 q = p.position();
+			double dx = q.x - f.x, dz = q.z - f.z;
+			if (dx * dx + dz * dz < 4.0 * 4.0 && Math.abs(q.y - f.y) < 3) {
+				Stage.Point rp = respawnPoint(p);
+				Stage.tp(p, rp.pos(), rp.yaw());
+			}
+		}
 	}
 
 	private void updateCheckpoints(List<ServerPlayer> ps) {
@@ -900,6 +1026,10 @@ public final class HorrorLogic implements ChapterLogic {
 			if (!r.started && a >= 0 && a <= corridorLen + 3 && Math.abs(latLine) < 6) {
 				r.started = true;
 				r.prevA = a;
+				if (rep != null && p.getUUID().equals(rep.getUUID())) {
+					Director.telop(s, "数字のゲート！", "くぐって仲間を増やせ", 0x66DDFF, 60);
+					Spawns.sound(lv, p.position(), "entity.player.levelup", SoundSource.PLAYERS, 0.8f, 1.2f);
+				}
 			}
 			if (Double.isNaN(r.prevA)) r.prevA = a;
 			if (r.started) {
@@ -991,10 +1121,11 @@ public final class HorrorLogic implements ChapterLogic {
 		if (l != null) l.removeIf(Entity::isRemoved);
 		if (l != null && !l.isEmpty() && r.count <= Gates.MAX_SHOWN) {
 			runner = l.remove(l.size() - 1);
+			runner.setTag("horror.runner");
 		} else {
 			// 41 体以上のときは実体の外にいる 1 体が走る
 			Vec3 at = l != null && !l.isEmpty() ? l.get(l.size() - 1).position() : rep.position();
-			runner = Actors.spawn(lv, at, rep.getYRot(), "player:" + rep.getUUID(), null, "horror.clone");
+			runner = Actors.spawn(lv, at, rep.getYRot(), "player:" + rep.getUUID(), null, "horror.runner");
 			if (runner != null) {
 				runner.setOwner(rep.getUUID());
 				runner.setActorScale(0.35);
@@ -1011,9 +1142,9 @@ public final class HorrorLogic implements ChapterLogic {
 			runner = null;
 			return;
 		}
-		Vec3 f = Stage.point("mansion.final_spawn").pos();
+		Vec3 f = Stage.hasPoint("mansion.tiny_hole") ? Stage.point("mansion.tiny_hole").pos() : Stage.point("mansion.final_spawn").pos();
 		runner.getNavigation().moveTo(f.x, f.y, f.z, 1.4);
-		if (now - runnerT0 > 70 || runner.position().distanceToSqr(f) < 6.0) {
+		if (now - runnerT0 > 400 || runner.position().distanceToSqr(f) < 1.5) {
 			runner.discard();
 			runner = null;
 		}
@@ -1085,19 +1216,6 @@ public final class HorrorLogic implements ChapterLogic {
 				lv.sendParticles(ParticleTypes.POOF, t.x, t.y + 0.3, t.z, 4, 0.1, 0.1, 0.1, 0.03);
 				list.add(a);
 			}
-			// ぞろぞろ追う
-			for (int i = 0; i < list.size(); i++) {
-				ActorEntity a = list.get(i);
-				if ((now + i) % 3 != 0) continue;
-				Vec3 t = slotPos(pos, r, i);
-				double d2 = a.position().distanceToSqr(t);
-				if (d2 > 12.0 * 12.0) {
-					a.snapTo(t.x, t.y, t.z, p.getYRot(), 0f);
-					a.getNavigation().stop();
-				} else if (d2 > 0.5 * 0.5) {
-					a.getNavigation().moveTo(t.x, t.y, t.z, 1.6);
-				}
-			}
 			// 多いときは頭上の数字
 			updateLabel(lv, p, r.count);
 		}
@@ -1112,19 +1230,13 @@ public final class HorrorLogic implements ChapterLogic {
 	private void updateLabel(ServerLevel lv, ServerPlayer p, int count) {
 		UUID id = p.getUUID();
 		Entity l = labels.get(id);
-		if (count <= Gates.MAX_SHOWN) {
-			if (l != null) l.discard();
-			labels.remove(id);
-			labelCount.remove(id);
-			return;
-		}
 		if (l != null && (l.isRemoved() || labelCount.getOrDefault(id, -1) != count)) {
 			l.discard();
 			l = null;
 		}
 		Vec3 at = p.position().add(0, 2.5, 0);
 		if (l == null) {
-			l = Spawns.text(lv, at, "×" + count, 0x66DDFF, 2.6f);
+			l = Spawns.text(lv, at, String.valueOf(count), 0x66DDFF, 3.0f);
 			if (l == null) return;
 			labels.put(id, l);
 			labelCount.put(id, count);
@@ -1178,14 +1290,13 @@ public final class HorrorLogic implements ChapterLogic {
 			if (body != null) body.setActorPose(ActorEntity.POSE_LYING);
 			layoutClones(s, lv);
 			Spawns.sound(lv, Stage.point("mansion.final_spawn").pos(), "block.note_block.bell", SoundSource.AMBIENT, 1.0f, 0.5f);
+			Director.telop(s, "…" + Director.heroineName(s) + "が、倒れている", "", 0xFFFFFF, 80);
 		}
-		if (!finaleDetective && t >= 60) {
+		if (!finaleDetective && t >= 110) {
 			finaleDetective = true;
-			ActorEntity det = Actors.spawn(s, Stage.point("mansion.detective"), "detective", "探偵シャロン", "horror.detective");
-			Director.telop(s, "犯人はこの中にいます！", "探偵シャロン", 0xFFFFFF, 80);
-			if (det != null) det.say("犯人はこの中にいます！", 100);
+			Actors.spawn(s, Stage.point("mansion.detective"), "detective", "探偵シャロン", "horror.detective");
 		}
-		if (t >= 190) {
+		if (t >= 130) {
 			Director.setFlag(s, KEEP, 1);
 			Director.advance(s);
 		}
@@ -1195,32 +1306,21 @@ public final class HorrorLogic implements ChapterLogic {
 	private void layoutClones(MinecraftServer s, ServerLevel lv) {
 		ServerPlayer rep = Director.rep(s);
 		if (rep == null) return;
-		int seen = Director.flag(s, "horror.clones_seen");
+		int seen = Director.flag(s, "horror.clones");
 		int want = Gates.shown(seen);
 		UUID id = rep.getUUID();
 		List<ActorEntity> list = clones.computeIfAbsent(id, k -> new ArrayList<>());
 		list.removeIf(Entity::isRemoved);
 		while (list.size() > want) list.remove(list.size() - 1).discard();
-		Stage.Point cp = Stage.point("mansion.clones");
-		double yaw = Math.toRadians(cp.yaw());
-		double fx = -Math.sin(yaw), fz = Math.cos(yaw);
-		double rx = Math.cos(yaw), rz = Math.sin(yaw);
+		// 犯人の分身は行列に戻っている。最後の部屋でも持ち主の後ろに付いてくる（CloneFollow）
+		Vec3 base = rep.position();
 		while (list.size() < want) {
-			ActorEntity a = Actors.spawn(lv, cp.pos(), cp.yaw(), "player:" + id, null, "horror.clone");
+			double[] sl = Sight.slot(list.size());
+			ActorEntity a = Actors.spawn(lv, base.add(0.5 + sl[1], 0, -sl[0]), rep.getYRot(), "player:" + id, null, "horror.clone");
 			if (a == null) break;
 			a.setOwner(id);
 			a.setActorScale(0.35);
 			list.add(a);
-		}
-		for (int i = 0; i < list.size(); i++) {
-			ActorEntity a = list.get(i);
-			double[] g = Sight.gridSlot(i);
-			double x = cp.pos().x + rx * g[0] + fx * g[1];
-			double z = cp.pos().z + rz * g[0] + fz * g[1];
-			a.getNavigation().stop();
-			a.snapTo(x, cp.pos().y, z, cp.yaw(), 0f);
-			a.setYHeadRot(cp.yaw());
-			a.setYBodyRot(cp.yaw());
 		}
 		if (!list.isEmpty() && seen > Gates.MAX_SHOWN) {
 			ActorEntity lead = list.get(0);

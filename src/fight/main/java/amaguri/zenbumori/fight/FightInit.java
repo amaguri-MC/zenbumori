@@ -131,7 +131,7 @@ public final class FightInit {
 				a.put("player", rep == null ? "あなた" : rep.getName().getString());
 				ScreenGames.start(s, "shmup", a, r -> {
 					if (Director.chapter(s) != Chapter.CREDITS) return;
-					at = Director.chapterTicks() + 20;
+					at = Director.chapterTicks() + 60;
 					stage = 2;
 				});
 				stage = 1;

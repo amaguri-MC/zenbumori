@@ -82,7 +82,8 @@ public final class FarmLogic implements ChapterLogic {
 	}
 
 	static void syncHud(MinecraftServer s) {
-		Director.effect(s, "farm.state", gold(s) + ";" + goal(s) + ";" + phase(s));
+		long ct = Director.chapterTicks();
+		Director.effect(s, "farm.state", gold(s) + ";" + goal(s) + ";" + phase(s) + ";" + FarmRules.dayOf(ct) + ";" + (ct % FarmRules.DAY_TICKS));
 	}
 
 	// ---------- 章の処理 ----------
@@ -105,6 +106,9 @@ public final class FarmLogic implements ChapterLogic {
 		for (ServerPlayer p : Director.party(s)) setupPlayer(p, true);
 		ActorEntity nori = Actors.spawn(s, Stage.point("farm.shipper"), "shipper", "出荷係ノーリ", TAG_NORI);
 		if (nori != null) nori.say("ようこそ！ 右クリックでヒントをあげるよ", 120);
+		FarmAnimals.clear(s);
+		FarmAnimals.spawn(s);
+		FarmAnimals.layEggs(s);
 		syncHud(s);
 	}
 
@@ -140,6 +144,8 @@ public final class FarmLogic implements ChapterLogic {
 				if (p.getY() < Stage.origin("farm").getY() - 30) Stage.tp(p, "farm.spawn");
 			}
 		}
+		long ct = Director.chapterTicks();
+		if (ct > 0 && ct % FarmRules.DAY_TICKS == 0) newDay(s, FarmRules.dayOf(ct));
 		if (now % 100 == 0) syncHud(s);
 		if (now % 10 == 0) checkMushrooms(s, now);
 		switch (ph) {
@@ -164,6 +170,7 @@ public final class FarmLogic implements ChapterLogic {
 			p.setInvulnerable(false);
 		}
 		Actors.removeTag(s, "farm.");
+		FarmAnimals.clear(s);
 		Farming.cleanup(Stage.level(s), true);
 		HINTS.clear();
 		MUSH_CD.clear();
@@ -171,6 +178,21 @@ public final class FarmLogic implements ChapterLogic {
 		merchantAt = -1;
 		advanceAt = -1;
 		novelOpen = false;
+	}
+
+	/** 朝：「朝だ！」・日付が進む・巣箱にたまご・牛はまた乳が出る。 */
+	private static void newDay(MinecraftServer s, int day) {
+		Director.telop(s, "朝だ！", day + "日目", 0xFFE08A, 50);
+		ServerLevel lv = Stage.level(s);
+		if (lv != null) sound(lv, Stage.point("farm.coop").pos(), "minecraft:entity.chicken.ambient", 1.4F, 1.5F);
+		for (ServerPlayer p : Director.party(s)) sound(p.level(), p.position(), "minecraft:block.bell.use", 0.5F, 1.6F);
+		FarmAnimals.layEggs(s);
+		syncHud(s);
+	}
+
+	/** 牧場の今日（1 始まり）。 */
+	public static int today() {
+		return FarmRules.dayOf(Director.chapterTicks());
 	}
 
 	// ---------- 0 畑仕事 ----------
@@ -199,11 +221,12 @@ public final class FarmLogic implements ChapterLogic {
 		int[] counts = FarmItems.countCrops(sp);
 		int value = FarmRules.shipValue(counts);
 		if (value <= 0) {
-			sp.sendOverlayMessage(Component.literal("出荷できる作物がないよ（収穫してから来てね）"));
+			sp.sendOverlayMessage(Component.literal("出荷できる物がないよ（作物・ミルク・たまごを持ってきてね）"));
 			return;
 		}
 		FarmItems.removeCrops(sp);
 		Director.effect(sp, "farm.pop", String.valueOf(value));
+		Director.telop(s, "出荷しました", sp.getName().getString() + "　" + FarmRules.plusText(value), 0xFFE9B0, 40);
 		sound(sp.level(), sp.position(), "minecraft:entity.experience_orb.pickup", 0.8F, 1.4F);
 		sound(sp.level(), sp.position(), "minecraft:block.barrel.close", 0.8F, 1.2F);
 		addGold(s, value);
@@ -368,13 +391,16 @@ public final class FarmLogic implements ChapterLogic {
 		else {
 			int i = HINTS.merge(p.getUUID(), 1, Integer::sum) - 1;
 			int rest = Math.max(0, goal(s) - gold(s));
-			line = switch (i % 6) {
+			line = switch (i % 8) {
 				case 0 -> "まずはクワで畑を耕すんだ。右クリックで 3×3 まとめて耕せるぞ！";
 				case 1 -> "耕した土に種をまいて、じょうろで水をやってくれ。水をやると約40秒で育つぞ！";
 				case 2 -> "実った作物は右クリックで収穫！ 収穫したら、ここの出荷箱に入れてくれ。";
 				case 3 -> "カブは20G、トマトとナスは35G、スイカは80G。スイカが一番高いぞ！";
 				case 4 -> "選果台を使うと高く売れるぞ。作物を落として合体させて、黄金カブを目指してくれ！";
-				default -> "目標まであと " + rest + "G！ みんなで力を合わせよう！";
+				case 5 -> "牛にブラシをかけて仲よくなると、いいミルクがとれるんだ。乳しぼり器でどうぞ。";
+				case 6 -> "鶏小屋の巣箱には毎朝たまごが生まれるよ。ひろって出荷しよう。";
+				case 7 -> "目標まであと " + rest + "G！ みんなで力を合わせよう！";
+				default -> "今日もいい天気だね！";
 			};
 		}
 		a.say(line, 140);
