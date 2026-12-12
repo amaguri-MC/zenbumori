@@ -29,7 +29,7 @@ public class MysteryTests {
 		// 最後の気づきより前に、毒キノコ・小麦粉・分身・子供を匂わせない
 		for (int n = 1; n <= Evidence.COUNT; n++) {
 			String t = Evidence.name(n, "") + Evidence.text(n, "", 0, 0, "") + Evidence.found(n) + Evidence.shortName(n);
-			for (String bad : new String[] {"毒", "キノコ", "小麦粉", "足あと", "分身", "子供", "子ども"}) check(!t.contains(bad), "evidence " + n + " must not contain " + bad);
+			for (String bad : new String[] {"毒", "キノコ", "小麦粉", "足あと", "分身", "子供", "子ども", "大人"}) check(!t.contains(bad), "evidence " + n + " must not contain " + bad);
 		}
 		for (int n = 1; n <= Evidence.COUNT; n++) {
 			check(!Evidence.text(n, "", 0, 0, "").isEmpty() && !Evidence.name(n, "").equals("？？？") && !Evidence.found(n).isEmpty(), "evidence " + n);
@@ -78,7 +78,7 @@ public class MysteryTests {
 			if (i < s.cases.size() - 1) for (CourtScript.Line l : c.refute) pre.append(l.text());
 		}
 		String all2 = pre.toString() + text;
-		for (String bad : new String[] {"毒", "キノコ", "小麦粉", "足あと", "子供", "子ども", "呪"}) check(!all2.contains(bad), "script must not contain " + bad);
+		for (String bad : new String[] {"毒", "キノコ", "小麦粉", "足あと", "子供", "子ども", "大人", "呪"}) check(!all2.contains(bad), "script must not contain " + bad);
 		check(!pre.toString().contains("分身"), "no clone talk before the final realization");
 		h.succeed();
 	}
