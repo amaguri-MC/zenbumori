@@ -62,7 +62,20 @@ public final class BattleView implements GameView {
 		}
 		if (sim.flash() > 0 && ph != BattleSim.PH_JIGEN) g.fill(0, 0, V.W, V.H, V.argb(sim.flash() / 10f * 0.6f, 0xFFFFFF));
 		// 登場の暗転フェード
-		if (ph == BattleSim.PH_INTRO && sim.phaseTicks() < 12) g.fill(0, 0, V.W, V.H, V.argb(1f - sim.phaseTicks() / 12f, 0x000000));
+		// エンカウントの演出：白黒の点滅 → 横じまの帯が左右へ開いていく
+		if (ph == BattleSim.PH_INTRO && sim.phaseTicks() < 40) {
+			int pt = sim.phaseTicks();
+			if (pt < 12) {
+				g.fill(0, 0, V.W, V.H, (pt / 3) % 2 == 0 ? 0xFFFFFFFF : 0xFF000000);
+			} else {
+				float p = (pt - 12 + partial) / 28f;
+				int cover = Math.round(V.W * (1f - p * p));
+				for (int i = 0; i < 15; i++) {
+					if (i % 2 == 0) g.fill(0, i * 18, cover, i * 18 + 18, 0xFF000000);
+					else g.fill(V.W - cover, i * 18, V.W, i * 18 + 18, 0xFF000000);
+				}
+			}
+		}
 		if (ph == BattleSim.PH_END && !sim.result().equals("jigen")) g.fill(0, 0, V.W, V.H, 0xFF000000);
 		V.end(g);
 	}
