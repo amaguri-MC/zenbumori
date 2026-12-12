@@ -6,7 +6,12 @@ public final class FarmRules {
 	public static final String[] KIND_IDS = {"turnip", "tomato", "eggplant", "melon"};
 	public static final String[] KIND_NAMES = {"カブ", "トマト", "ナス", "スイカ"};
 	/** 1 個あたりの出荷単価（G）。 */
-	public static final int[] PRICE = {20, 35, 35, 80};
+	public static final int[] PRICE = {20, 35, 35, 80, 100, 150, 200, 50};
+	/** 出荷品の名前（0〜3 作物 / 4〜6 ミルク S・M・L / 7 たまご）。 */
+	public static final String[] PRODUCT_NAMES = {"カブ", "トマト", "ナス", "スイカ", "ミルクS", "ミルクM", "ミルクL", "たまご"};
+	/** 牧場の 1 日（朝から次の朝まで）の tick。約 2 分。 */
+	public static final int DAY_TICKS = 2400;
+	public static final int MAX_FRIEND = 100;
 
 	/** 基本の目標額（G）。約 6〜8 分で届く想定（見積もりは返答参照）。 */
 	public static final int BASE_GOAL = 10000;
@@ -47,6 +52,16 @@ public final class FarmRules {
 	/** 目標に届いたか。 */
 	public static boolean reached(int gold, int players) {
 		return gold >= goal(players);
+	}
+
+	/** なかよし度からミルクの大きさ（0=S 1=M 2=L）。 */
+	public static int milkSize(int friend) {
+		return friend < 30 ? 0 : friend < 70 ? 1 : 2;
+	}
+
+	/** 章に入ってからの tick から 日付（1 始まり）。 */
+	public static int dayOf(long chapterTicks) {
+		return 1 + (int) (chapterTicks / DAY_TICKS);
 	}
 
 	/** 「+80G」の文字。 */

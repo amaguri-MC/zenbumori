@@ -4,6 +4,7 @@ import amaguri.zenbumori.Chapter;
 import amaguri.zenbumori.Director;
 import amaguri.zenbumori.Stage;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -35,6 +36,12 @@ final class FarmEvents {
 				return InteractionResult.SUCCESS_SERVER;
 			}
 			return tool(sp, lv, pos);
+		});
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (level.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
+			MinecraftServer s = sp.level().getServer();
+			if (Director.chapter(s) != Chapter.FARM) return InteractionResult.PASS;
+			return FarmAnimals.interact(sp, entity, FarmLogic.today()) ? InteractionResult.SUCCESS_SERVER : InteractionResult.PASS;
 		});
 		// 他の章で farm のアイテムを持ち越さない（FARM の途中で抜けた人が戻ってきた時など）
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
