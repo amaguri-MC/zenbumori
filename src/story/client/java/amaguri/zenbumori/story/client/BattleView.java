@@ -7,6 +7,7 @@ import amaguri.zenbumori.client.game.GameView;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 
 /** バトル画面（携帯モンスター RPG 風）。上に相手、下に自分、下段にメッセージ窓と 2×2 コマンド。仮想 480×270。 */
 public final class BattleView implements GameView {
@@ -310,6 +311,7 @@ public final class BattleView implements GameView {
 		}
 		pose.popMatrix();
 		// はがれたピクセルのかけら
+		Art.Tex bgTex = Art.get("battle/bg_field");
 		for (int ry = 0; ry < rows; ry++) {
 			for (int cx = 0; cx < cols; cx++) {
 				float tp = peelTime(cx, ry, cols, rows);
@@ -331,8 +333,19 @@ public final class BattleView implements GameView {
 				pose.translate(ox, oy);
 				pose.rotate((r2 - 0.5f) * 3.4f * e);
 				pose.scale(sc, sc);
-				g.fill(-ts / 2, -ts / 2, ts / 2, ts / 2, V.argb(alpha, mix(base, 0x000000, 0.35f)));
-				g.fill(-ts / 2 + 2, -ts / 2 + 2, ts / 2 - 2, ts / 2 - 2, V.argb(alpha, base));
+				int y0 = ry * ts;
+				if (bgTex != null && y0 < 190) {
+					// 背景（cover 表示と同じ切り出し）の該当位置を貼る
+					int hh = Math.min(ts, 190 - y0);
+					float s = Math.max(480f / bgTex.w(), 190f / bgTex.h());
+					int rw = Math.min(bgTex.w(), Math.round(480 / s)), rh = Math.min(bgTex.h(), Math.round(190 / s));
+					float u0 = (bgTex.w() - rw) / 2f + cx * ts * rw / 480f, v0 = (bgTex.h() - rh) / 2f + y0 * rh / 190f;
+					int tw = Math.max(1, Math.round(ts * rw / 480f)), th = Math.max(1, Math.round(hh * rh / 190f));
+					g.blit(RenderPipelines.GUI_TEXTURED, bgTex.id(), -ts / 2, -ts / 2, u0, v0, ts, hh, tw, th, bgTex.w(), bgTex.h(), V.argb(alpha, 0xFFFFFF));
+				} else {
+					g.fill(-ts / 2, -ts / 2, ts / 2, ts / 2, V.argb(alpha, mix(base, 0x000000, 0.35f)));
+					g.fill(-ts / 2 + 2, -ts / 2 + 2, ts / 2 - 2, ts / 2 - 2, V.argb(alpha, base));
+				}
 				pose.popMatrix();
 			}
 		}
