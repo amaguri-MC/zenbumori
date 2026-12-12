@@ -170,7 +170,7 @@ public final class HorrorLogic implements ChapterLogic {
 		Stage.tpAll(s, "mansion.spawn");
 		for (ServerPlayer p : Director.party(s)) checkpoint.put(p.getUUID(), 0);
 		Director.objective(s, "お札を探せ（0/" + KEYS_NEEDED + "）");
-		Director.telop(s, "呪いの館", "お札を3枚あつめて、奥へ", 0xCC2020, 70);
+		Director.telop(s, "私は奥の部屋で待ってるわ…", Director.heroineName(s), 0xFFFFFF, 90);
 		if (lv == null) return;
 		spawnKeys(lv);
 		spawnBoxes(lv);
@@ -445,8 +445,8 @@ public final class HorrorLogic implements ChapterLogic {
 				phase = Phase.HIDE_INTRO;
 				phaseT0 = now;
 				if (ghost == null || ghost.isRemoved()) spawnGhost(lv);
-				ghostSay("かくれんぼしましょ…見つけたら呪う…");
-				Director.telop(Director.server(), "かくれんぼしましょ…", "見つけたら、呪う…", 0xFF3030, 70);
+				ghostSay("かくれんぼしましょ…見つけたら…ただじゃおかないわ…");
+				Director.telop(Director.server(), "かくれんぼしましょ…", "見つけたら、ただじゃおかない…", 0xFF3030, 70);
 				Director.objective(Director.server(), "");
 				return;
 			}
@@ -508,9 +508,9 @@ public final class HorrorLogic implements ChapterLogic {
 			double l = Math.max(0.01, Math.sqrt(dir.x * dir.x + dir.z * dir.z));
 			ghost.snapTo(fd.pos().x + dir.x / l * 2.0, fd.pos().y, fd.pos().z + dir.z / l * 2.0, (float) Math.toDegrees(Math.atan2(-dir.x, dir.z)), 0f);
 			ghost.getNavigation().stop();
-			ghost.say("この扉を通りたければ…呪いのデッキで勝負よ", 120);
+			ghost.say("この扉を通りたければ…デッキで勝負よ", 120);
 		}
-		Director.telop(s, "この扉を通りたければ…", "呪いのデッキで勝負よ", 0xCC2020, 90);
+		Director.telop(s, "この扉を通りたければ…", "デッキで勝負よ", 0xCC2020, 90);
 	}
 
 	private void duelSequence(MinecraftServer s, long now) {
