@@ -21,7 +21,7 @@ public class CoreTests {
 		"mansion.detective", "mansion.assistant", "mansion.shipper", "mansion.merchant", "mansion.clones",
 		"track.start", "track.goal", "track.watch");
 	public static final List<String> REQUIRED_LISTS = List.of(
-		"farm.fields", "arena.cover", "mansion.keys", "mansion.hide_spots", "mansion.checkpoints", "mansion.ghost_path", "mansion.gates", "mansion.evidence", "track.path", "track.items", "track.grid");
+		"farm.fields", "arena.cover", "mansion.keys", "mansion.boxes", "mansion.hide_spots", "mansion.checkpoints", "mansion.ghost_path", "mansion.gates", "mansion.evidence", "track.path", "track.items", "track.grid");
 
 	private static void check(boolean cond, String msg) {
 		if (!cond) throw new IllegalStateException("CoreTests: " + msg);
