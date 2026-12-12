@@ -38,14 +38,14 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * FPS 章の本体（サーバー）。インクを塗る TPS シューター。
- * ジゲンシンカ演出（約 9.5 秒）→ ボス戦（塗り合い）→ 撃破（スロー）→ 呪い演出 → HORROR。
+ * ジゲンシンカ演出（約 9.5 秒）→ ボス戦（塗り合い）→ 撃破（スロー）→ 扉が閉まる演出と {NAME} の声 → HORROR。
  * 状態は static（章は 1 つしか同時に動かない）。enter で作り直し、exit で全部片付ける。
  */
 public final class FpsGame {
 	private FpsGame() {}
 
 	/** 章の進み。 */
-	enum Step { JIGEN, FIGHT, DYING, CURSE }
+	enum Step { JIGEN, HOWTO, READY, FIGHT, DYING, CURSE }
 
 	/** ボスの動き。 */
 	enum Move { HOVER, TELE, DASH, RECOVER, SHOCK }
@@ -94,10 +94,10 @@ public final class FpsGame {
 	/** 雨のしずく（落ちる場所と時刻）。 */
 	record Drop(Vec3 pos, long at) {}
 
-	static final String CURSE_LINE = "このままで済むと思わないことね…呪ってやる…！！";
-	static final int JIGEN_TICKS = 230;
+	static final String CURSE_LINE = "このままで済むと思わないことね…";
+	static final int JIGEN_TICKS = 190;
 	static final int DYING_TICKS = 150;
-	static final int CURSE_TICKS = 46;
+	static final int CURSE_TICKS = 290;
 	static final int DASH_TELE_TICKS = 30;
 	static final int DASH_RECOVER_TICKS = 25;
 	static final double DASH_SPEED = 1.2;
@@ -286,7 +286,7 @@ public final class FpsGame {
 		p.getFoodData().setFoodLevel(20);
 		ensureWeapon(p);
 		if (step == Step.JIGEN) {
-			p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, JIGEN_TICKS + 20, 9, false, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 20 * 600, 9, false, false, false));
 		}
 	}
 
@@ -567,6 +567,8 @@ public final class FpsGame {
 
 		switch (step) {
 			case JIGEN -> tickJigen(s, now);
+			case HOWTO -> tickHowto(s, now);
+			case READY -> tickReady(s, now);
 			case FIGHT -> tickFight(s, players, now);
 			case DYING -> tickDying(s, now);
 			case CURSE -> tickCurse(s, now);
@@ -583,7 +585,7 @@ public final class FpsGame {
 		if (p.getHealth() < p.getMaxHealth()) p.setHealth(p.getMaxHealth());
 		ensureWeapon(p);
 
-		if (step == Step.JIGEN || step == Step.CURSE) {
+		if (step == Step.JIGEN || step == Step.HOWTO || step == Step.READY || step == Step.CURSE) {
 			if (ps.freeze == null) ps.freeze = p.position();
 			Vec3 pos = p.position();
 			double dx = pos.x - ps.freeze.x;
@@ -741,12 +743,42 @@ public final class FpsGame {
 			level.playSound(null, b.getX(), groundY, b.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 3.0f, 0.5f);
 			b.say("ふふ…遊んであげる。", 60);
 		}
-		if (age == 190) {
-			// 着地のあとのひと呼吸 → Ready…
-			Director.telop(s, "Ready…", "", 0xFFE04A, 38);
-			level.playSound(null, center.x, groundY, center.z, SoundEvents.NOTE_BLOCK_PLING, SoundSource.MASTER, 1.5f, 1.0f);
-		}
 		if (age >= JIGEN_TICKS) {
+			// ジゲンシンカの驚きのあと、操作が始まる直前に「遊び方」を出す
+			step = Step.HOWTO;
+			stepStart = now;
+			howtoAcked.clear();
+			howtoShort = Director.flag(s, "fps.howto") > 0;
+			Director.setFlag(s, "fps.howto", 1);
+			Director.effect(s, "fps.howto", howtoShort ? "short" : "full");
+		}
+	}
+
+	private static final java.util.Set<UUID> howtoAcked = new java.util.HashSet<>();
+	private static boolean howtoShort = false;
+	private static long readyStart = 0;
+
+	static void howtoRead(ServerPlayer p) {
+		if (!active || step != Step.HOWTO) return;
+		howtoAcked.add(p.getUUID());
+	}
+
+	/** 全員がキーで閉じるまで待つ（自動では閉じない）。 */
+	private static void tickHowto(MinecraftServer s, long now) {
+		boolean all = true;
+		for (ServerPlayer p : Director.party(s)) {
+			if (p.level() == level && !howtoAcked.contains(p.getUUID())) all = false;
+		}
+		if (!all) return;
+		step = Step.READY;
+		stepStart = now;
+		Director.effect(s, "fps.howto", "close");
+		Director.telop(s, "Ready…", "", 0xFFE04A, 38);
+		level.playSound(null, center.x, groundY, center.z, SoundEvents.NOTE_BLOCK_PLING, SoundSource.MASTER, 1.5f, 1.0f);
+	}
+
+	private static void tickReady(MinecraftServer s, long now) {
+		if (now - stepStart >= 40) {
 			level.playSound(null, center.x, groundY, center.z, SoundEvents.NOTE_BLOCK_PLING, SoundSource.MASTER, 1.5f, 1.8f);
 			step = Step.FIGHT;
 			stepStart = now;
@@ -1164,7 +1196,7 @@ public final class FpsGame {
 		if (age == 45 && b != null) {
 			// 「Finish!」のあとの間をおいて、捨て台詞
 			b.say(CURSE_LINE, 100);
-			Director.telop(s, "呪ってやる…！！", CURSE_LINE, 0xFF2040, 90);
+			Director.telop(s, CURSE_LINE, name(), 0xFF2040, 90);
 			level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 3.0f, 0.5f);
 		}
 		if (b != null) {
@@ -1188,7 +1220,7 @@ public final class FpsGame {
 		if (age >= DYING_TICKS) {
 			step = Step.CURSE;
 			stepStart = now;
-			Director.effect(s, "fps.curse", "");
+			Director.effect(s, "fps.curse", name());
 		}
 	}
 

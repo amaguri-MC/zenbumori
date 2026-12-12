@@ -3,6 +3,7 @@ package amaguri.zenbumori.fps.client;
 import amaguri.zenbumori.Zenbumori;
 import amaguri.zenbumori.client.ClientEffects;
 import amaguri.zenbumori.client.ClientState;
+import amaguri.zenbumori.fps.FpsReadyPayload;
 import amaguri.zenbumori.fps.FpsSpecialPayload;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -44,7 +45,8 @@ public final class FpsClientInit {
 
 	public static void init() {
 		ClientEffects.register("fps.jigen", a -> FpsFx.startJigen());
-		ClientEffects.register("fps.curse", a -> FpsFx.startCurse());
+		ClientEffects.register("fps.curse", FpsFx::startCurse);
+		ClientEffects.register("fps.howto", FpsHud::onHowto);
 		ClientEffects.register("fps.hud", FpsHud::onHud);
 		ClientEffects.register("fps.shot", a -> FpsHud.onShot());
 		ClientEffects.register("fps.bomb", a -> FpsHud.onBomb());
@@ -54,6 +56,7 @@ public final class FpsClientInit {
 		ClientEffects.register("fps.hit", FpsHud::onHit);
 		ClientEffects.register("fps.hurt", FpsHud::onHurt);
 		ClientEffects.register("fps.reset", a -> {
+			FpsHud.howtoReset();
 			FpsFx.stopJigen();
 			FpsHud.reset();
 		});
@@ -92,6 +95,10 @@ public final class FpsClientInit {
 			// 三人称の後ろ視点に固定（画面中央が照準）
 			if (mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			FpsHud.tick(mc);
+			if (FpsHud.howtoOpen() && (com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), com.mojang.blaze3d.platform.InputConstants.KEY_RETURN)
+				|| com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), com.mojang.blaze3d.platform.InputConstants.KEY_Z))) {
+				if (FpsHud.howtoClose()) ClientPlayNetworking.send(new FpsReadyPayload());
+			}
 			float pitch = FpsFx.lookPitch(mc.player.getXRot());
 			if (!Float.isNaN(pitch)) mc.player.setXRot(pitch);
 			while (specialKey.consumeClick()) ClientPlayNetworking.send(new FpsSpecialPayload());

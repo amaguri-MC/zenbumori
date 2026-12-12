@@ -130,6 +130,106 @@ public final class FpsHud {
 		shotMs = hitMs = hurtMs = bombMs = -99999;
 	}
 
+	// ---------- 遊び方・ヒント・目的 ----------
+
+	private static boolean howtoOpen = false;
+	private static boolean howtoShort = false;
+	private static boolean howtoSent = false;
+	private static long howtoMs = 0;
+	private static final java.util.Set<String> hintsShown = new java.util.HashSet<>();
+	private static String hintText = null;
+	private static long hintMs = 0;
+
+	static void onHowto(String a) {
+		if ("close".equals(a)) {
+			howtoOpen = false;
+			return;
+		}
+		howtoOpen = true;
+		howtoShort = "short".equals(a);
+		howtoSent = false;
+		howtoMs = System.currentTimeMillis();
+		Sfx.play(SoundEvents.NOTE_BLOCK_BELL, 1.4f);
+	}
+
+	static boolean howtoOpen() {
+		return howtoOpen && !howtoSent && System.currentTimeMillis() - howtoMs > 700;
+	}
+
+	/** 閉じる操作。初めて閉じたら true（サーバーへ通知する）。 */
+	static boolean howtoClose() {
+		if (howtoSent) return false;
+		howtoSent = true;
+		Sfx.play(SoundEvents.UI_BUTTON_CLICK.value(), 1.0f);
+		return true;
+	}
+
+	static void howtoReset() {
+		howtoOpen = false;
+		hintsShown.clear();
+		hintText = null;
+	}
+
+	/** 同じヒントは 1 回だけ。 */
+	private static void hint(String key, String text) {
+		if (!hintsShown.add(key)) return;
+		hintText = text;
+		hintMs = System.currentTimeMillis();
+	}
+
+	private static void drawHowto(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
+		g.fill(0, 0, w, h, argb(0.72, 0x000000));
+		if (howtoShort) {
+			String t = "もくてき：ピンクで床を塗って ボスをたおせ！　Enter か Z ですすむ";
+			txt(g, font, t, w / 2f - tw(font, t, 1.2f) / 2f, h / 2f - 5, 1.2f, 0xFFFFFFFF);
+			return;
+		}
+		int pw = (int) (w * 0.62);
+		int px = (w - pw) / 2;
+		int py = (int) (h * 0.10);
+		int ph = (int) (h * 0.78);
+		g.fill(px - 2, py - 2, px + pw + 2, py + ph + 2, argb(1, PINK));
+		g.fill(px, py, px + pw, py + ph, 0xF0161826);
+		String title = "あそびかた";
+		txt(g, font, title, w / 2f - tw(font, title, 2.0f) / 2f, py + 8, 2.0f, argb(1, PINK));
+		String[] lines = {
+			"【うつ】　みぎクリックで ラブシューターを発射。インクで床やカベがピンクにぬれる",
+			"【ぬる】　ピンクの面が多いほど、ボスに あたえるダメージが大きくなる",
+			"【もぐる】しゃがむと 自分のピンクの中に もぐれる。はやく動けて、インクもたまる",
+			"【かいふく】インクが切れたら もぐって回復！ 紫の床にいると動きが鈍って ダメージ",
+			"【スペシャル】ぬるとゲージが たまる。いっぱいで [" + FpsClientInit.specialKeyName() + "] ラブボム！",
+			"【もくてき】ボスの 3 だんかいを のりこえて、ピンクで たおせ！",
+			"【コツ】しょうげき波は ジャンプでかわす。やられても すこしで ふっかつ"
+		};
+		int ly = py + 36;
+		for (String l : lines) {
+			txt(g, font, l, px + 12, ly, 0.95f, 0xFFF0F2FF);
+			ly += 24;
+		}
+		boolean blink = (now / 500) % 2 == 0;
+		String ok = "Enter か Z キーで はじめる";
+		txt(g, font, ok, w / 2f - tw(font, ok, 1.3f) / 2f, py + ph - 20, 1.3f, argb(blink ? 1 : 0.4, 0xFFE04A));
+	}
+
+	private static void drawObjectiveAndHint(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
+		String o = "もくてき：ピンクで床をぬって ボスをたおせ！";
+		txt(g, font, o, w / 2f - tw(font, o, 0.9f) / 2f, h - 14, 0.9f, argb(0.85, 0xFFFFFF));
+		if (hintText != null) {
+			double t = (now - hintMs) / 4500.0;
+			if (t >= 1) {
+				hintText = null;
+			} else {
+				double al = t < 0.1 ? t / 0.1 : t > 0.8 ? (1 - t) / 0.2 : 1;
+				g.fill(w / 2 - (int) (tw(font, hintText, 1.1f) / 2) - 6, (int) (h * 0.66) - 4, w / 2 + (int) (tw(font, hintText, 1.1f) / 2) + 6, (int) (h * 0.66) + 14, argb(0.55 * al, 0x000000));
+				txt(g, font, hintText, w / 2f - tw(font, hintText, 1.1f) / 2f, h * 0.66f, 1.1f, argb(al, 0xFFE04A));
+			}
+		}
+		if (tank < 20 && !squid) hint("tank", "ヒント：インクが切れそう！ しゃがんで 自分の色に もぐって回復");
+		if (squid) hint("squid", "ヒント：もぐり中は はやく動けて、インクも どんどん回復するよ");
+		if (down > 0) hint("down", "ヒント：やられても すこしで ふっかつ。紫の床は避けよう");
+		if (special >= 100) hint("special", "ヒント：スペシャルがたまった！ [" + FpsClientInit.specialKeyName() + "] ラブボムで 一気にぬろう");
+	}
+
 	static void tick(Minecraft mc) {
 		if (dispHp > hp) dispHp = Math.max(hp, dispHp - 1.2f);
 		float target = bossMax <= 0 ? 1f : (float) bossHp / bossMax;
@@ -196,11 +296,13 @@ public final class FpsHud {
 		drawHurtArcs(g, mc, w, h, now);
 		drawBossBar(g, font, w);
 		drawTank(g, font, w, h, now);
+		drawObjectiveAndHint(g, font, w, h, now);
 		drawPaintGauge(g, font, w, h);
 		drawCrosshair(g, font, w, h, now);
 		drawHp(g, font, w, h, now);
 		drawSpecial(g, font, w, h, now);
 		if (down > 0) drawDown(g, font, w, h);
+		if (howtoOpen) drawHowto(g, font, w, h, now);
 		double bomb = (now - bombMs) / 600.0;
 		double ch = (now - chargedMs) / 2200.0;
 		if (ch >= 0 && ch < 1) {
