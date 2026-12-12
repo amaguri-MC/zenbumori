@@ -146,7 +146,7 @@ public final class ShmupSim implements GameSim {
 		l.add("#出演");
 		l.add("ノーリ");
 		l.add("ガラン");
-		l.add("霧島");
+		l.add("探偵");
 		l.add("ワトソン");
 		l.add("チビ");
 		l.add("#あそんでくれて");
