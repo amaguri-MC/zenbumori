@@ -30,14 +30,36 @@ public final class RaceClientInit {
 		ClientEffects.register("race.count", RaceHud::count);
 		ClientEffects.register("race.lap", RaceHud::lap);
 		ClientEffects.register("race.finish", RaceHud::finish);
-		ClientEffects.register("race.end", a -> RaceHud.reset());
-		ClientEffects.register("race.spin", a -> KartControl.pendingSpin = parse(a, 30));
+		ClientEffects.register("race.end", a -> {
+			RaceHud.reset();
+			KartControl.cutReset();
+		});
+		ClientEffects.register("race.cut", a -> {
+			String[] p = a.split(",");
+			try {
+				KartControl.cutTarget = new net.minecraft.world.phys.Vec3(Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]));
+				KartControl.cutStartMs = System.currentTimeMillis();
+			} catch (RuntimeException ignored) {
+			}
+		});
+		ClientEffects.register("race.grow", a -> {
+			KartControl.growStartMs = System.currentTimeMillis();
+			KartControl.growMs = Math.max(500, parse(a, 3500));
+			KartControl.shakeUntilMs = System.currentTimeMillis() + 900;
+			RaceHud.flashMs = System.currentTimeMillis();
+		});
+		ClientEffects.register("race.shake", a -> KartControl.shakeUntilMs = System.currentTimeMillis() + 600);
+		ClientEffects.register("race.spin", a -> {
+			KartControl.pendingSpin = parse(a, 30);
+			RaceHud.hint("spin", "スピン！ バナナやトゲボールに当たるとクルクル回って遅くなる");
+		});
 		ClientEffects.register("race.boost", a -> {
 			KartControl.pendingBoost = parse(a, 40);
 			Sfx.play(SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.7f);
 		});
 		ClientEffects.register("race.chibi_hit", a -> Sfx.play(SoundEvents.NOTE_BLOCK_PLING, 2.0f));
 		ClientEffects.register("race.respawn", a -> {
+			RaceHud.hint("respawn", "コースアウト！ コースの上に戻したよ（近道はできない）");
 			String[] p = a.split(",");
 			if (p.length == 4) {
 				try {

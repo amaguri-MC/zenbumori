@@ -1,5 +1,7 @@
 package amaguri.zenbumori.race;
 
+import amaguri.zenbumori.ActorEntity;
+import amaguri.zenbumori.Actors;
 import amaguri.zenbumori.ChapterLogic;
 import amaguri.zenbumori.Director;
 import amaguri.zenbumori.Stage;
@@ -30,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
  * 誰か 1 人でもチビより先にゴールしたら勝ち（→ FIGHT）。チビが先なら 5 秒後にやり直し（負けるたびチビが遅くなる）。
  */
 public final class RaceLogic implements ChapterLogic {
-	enum Phase { NONE, COUNT, RACE, WIN, LOSE }
+	enum Phase { NONE, INTRO, COUNT, RACE, WIN, LOSE }
 
 	static final class Racer {
 		final UUID id; // null = チビ
@@ -58,6 +60,8 @@ public final class RaceLogic implements ChapterLogic {
 	private final Random rng = new Random();
 	private int tries;
 	private int nextSlot;
+	/** 遊び方を読んで Space を押した人。 */
+	private final java.util.Set<UUID> ready = new java.util.HashSet<>();
 	private long chibiBananaAt;
 
 	private static RaceLogic instance;
@@ -109,6 +113,8 @@ public final class RaceLogic implements ChapterLogic {
 				e.discard();
 			}
 		}
+		Actors.removeTag(s, "race.");
+		cutActor = null;
 		racers.clear();
 		objs.clear();
 		chibi = null;
@@ -146,10 +152,11 @@ public final class RaceLogic implements ChapterLogic {
 			lv.addFreshEntity(box);
 			objs.add(box);
 		}
-		phase = Phase.COUNT;
+		// まず遊び方（初回は全文・Space で閉じる。やり直しは 1 行だけ）
+		phase = Phase.INTRO;
 		phaseStart = now();
+		ready.clear();
 		chibiBananaAt = now() + 400;
-		Director.telop(s, "RACE", "逃げるチビをカートで追いかけろ！（3周）", 0xFFD23C, 60);
 	}
 
 	private KartEntity spawnKart(ServerLevel lv, Vec3 pos, float yaw, int color) {
@@ -194,6 +201,16 @@ public final class RaceLogic implements ChapterLogic {
 		ensureRacers(s, lv, tr);
 
 		switch (phase) {
+			case INTRO -> {
+				boolean all = true;
+				for (ServerPlayer p : Director.party(s)) if (!ready.contains(p.getUUID())) all = false;
+				// 全員が Space を押したら（やり直しは 3 秒で。放置対策に 90 秒で進む）
+				if ((tries == 0 && all && t >= 20) || (tries > 0 && t >= 60) || t >= 1800) {
+					phase = Phase.COUNT;
+					phaseStart = now();
+					Director.telop(s, "RACE", "逃げるチビをカートで追いかけろ！（3周）", 0xFFD23C, 60);
+				}
+			}
 			case COUNT -> {
 				if (t == T_THREE) Director.effect(s, "race.count", "3");
 				if (t == T_THREE + 20) Director.effect(s, "race.count", "2");
@@ -207,17 +224,12 @@ public final class RaceLogic implements ChapterLogic {
 			}
 			case RACE -> raceTick(s, lv, tr);
 			case WIN -> {
-				if (t == 50) {
-					Director.telop(s, "チビ", "くそー！こうなったら……ブンシンカ！", 0xFF4060, 80);
-					chibi.kart.playSound(SoundEvents.PUFFER_FISH_BLOW_UP, 2f, 0.6f);
-				}
-				if (t >= 140) {
-					Director.advance(s);
-					return;
-				}
+				if (cutscene(s, lv, (int) t)) return;
 			}
 			case LOSE -> {
-				if (t >= 100) {
+				// LOSE のあと 2.5 秒の間 → テロップ → もう一度
+				if (t == 50) Director.telop(s, "チビに逃げられた…", "もう一度！（チビが少し疲れてきた）", 0x9AB4FF, 80);
+				if (t >= 150) {
 					cleanup(s);
 					setup(s);
 					return;
@@ -339,7 +351,70 @@ public final class RaceLogic implements ChapterLogic {
 		forKarts(k -> k.setLocked(true));
 		Director.addFlag(s, "race.tries", 1);
 		Director.effect(s, "race.finish", "lose");
-		Director.telop(s, "チビに逃げられた…", "5秒後にもう一度！（チビが少し疲れてきた）", 0x9AB4FF, 90);
+	}
+
+	// ---------- 勝った後の演出：チビがカートを降りて震え、キョダイマックス（巨大化）→ 格ゲーへ ----------
+
+	// FINISH のあと 3 秒の間 → 降りる → 震える → 叫ぶ → 2.5 秒の間 → 巨大化 3 秒 → 3 秒の止め → 格ゲーへ（約 14 秒）
+	static final int CUT_HOP = 60, CUT_SHOUT = 110, CUT_GROW = 160, CUT_GROW_END = 220, CUT_END = 280;
+	private ActorEntity cutActor;
+	private Vec3 cutBase;
+
+	/** 戻り値 true で章を進めた。 */
+	private boolean cutscene(MinecraftServer s, ServerLevel lv, int t) {
+		KartEntity ck = chibi.kart;
+		if (t == CUT_HOP && ck != null && ck.isAlive()) {
+			ck.setDriverSkin("");
+			Vec3 side = new Vec3(-ck.forward().z, 0, ck.forward().x);
+			cutBase = ck.position().add(side.scale(1.4));
+			ServerPlayer rep = Director.rep(s);
+			cutActor = Actors.spawn(lv, ck.position().add(0, 0.4, 0), ck.getYRot() + 90, rep == null ? "heroine" : "player:" + rep.getUUID(), "チビ", "race.chibi");
+			if (cutActor != null) {
+				cutActor.setActorScale(0.4);
+				cutActor.setDeltaMovement(side.scale(0.18).add(0, 0.42, 0));
+			}
+			sound(lv, ck.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 1.6f);
+			Director.effect(s, "race.cut", cutBase.x + "," + cutBase.y + "," + cutBase.z);
+		}
+		ActorEntity a = cutActor;
+		if (a != null && a.isAlive() && cutBase != null) {
+			if (t > CUT_HOP + 12) {
+				// 震える（その場で小刻みに）
+				double amp = t < CUT_GROW ? 0.05 : 0.02;
+				a.snapTo(cutBase.x + (rng.nextDouble() - 0.5) * amp * 2, cutBase.y, cutBase.z + (rng.nextDouble() - 0.5) * amp * 2,
+					a.getYRot(), 0);
+				a.setDeltaMovement(Vec3.ZERO);
+				if (t % 6 == 0) lv.sendParticles(ParticleTypes.SMOKE, cutBase.x, cutBase.y + 0.3, cutBase.z, 3, 0.2, 0.1, 0.2, 0.01);
+			}
+			if (t == CUT_HOP + 20) a.say("う……うう……", 40);
+			if (t == CUT_SHOUT) {
+				a.setActorPose(ActorEntity.POSE_ARMS_UP);
+				a.say("くそー！こうなったら……キョダイマックス！", 80);
+				Director.telop(s, "チビ", "くそー！こうなったら……キョダイマックス！", 0xFF4060, 70);
+				sound(lv, cutBase, SoundEvents.PUFFER_FISH_BLOW_UP, 2f, 0.6f);
+			}
+			if (t == CUT_GROW) {
+				Director.effect(s, "race.grow", String.valueOf((CUT_GROW_END - CUT_GROW) * 50));
+				sound(lv, cutBase, SoundEvents.WARDEN_SONIC_BOOM, 2f, 0.8f);
+				sound(lv, cutBase, SoundEvents.TOTEM_USE, 1.5f, 0.7f);
+			}
+			if (t >= CUT_GROW && t <= CUT_GROW_END) {
+				float k = (t - CUT_GROW) / (float) (CUT_GROW_END - CUT_GROW);
+				a.setActorScale(0.4 + 4.6 * k * k);
+				if (t % 10 == 0) {
+					sound(lv, cutBase, SoundEvents.GENERIC_EXPLODE, 1.5f, 0.45f + k * 0.2f);
+					Director.effect(s, "race.shake", "12");
+				}
+				lv.sendParticles(ParticleTypes.END_ROD, cutBase.x, cutBase.y + 1 + k * 4, cutBase.z, 4, 0.6 + k * 2, 0.6 + k * 3, 0.6 + k * 2, 0.08);
+				if (t % 5 == 0) lv.sendParticles(ParticleTypes.EXPLOSION, cutBase.x, cutBase.y, cutBase.z, 2, 1.5 + k * 2, 0.2, 1.5 + k * 2, 0);
+			}
+			if (t == CUT_GROW_END) sound(lv, cutBase, SoundEvents.RAVAGER_ROAR, 2f, 0.6f);
+		}
+		if (t >= CUT_END) {
+			Director.advance(s);
+			return true;
+		}
+		return false;
 	}
 
 	// ---------- チビの運転（サーバー） ----------
@@ -382,6 +457,11 @@ public final class RaceLogic implements ChapterLogic {
 	}
 
 	// ---------- アイテム ----------
+
+	/** 遊び方を閉じた（RaceCtlPayload.READY）。 */
+	void ready(ServerPlayer p) {
+		ready.add(p.getUUID());
+	}
 
 	/** クライアントの右クリック（RaceCtlPayload.USE）。 */
 	void useItem(ServerPlayer p) {
@@ -591,13 +671,14 @@ public final class RaceLogic implements ChapterLogic {
 			mm.append(String.format("%.1f:%.1f:%d", r.kart.getX(), r.kart.getZ(), r.color));
 		}
 		String st = switch (phase) {
+			case INTRO -> "intro";
 			case COUNT -> "count";
 			case RACE -> "race";
 			case WIN -> "win";
 			case LOSE -> "lose";
 			default -> "none";
 		};
-		long time = phase == Phase.COUNT ? 0 : (phase == Phase.RACE ? now() - raceStart : Math.max(0, phaseStart - raceStart));
+		long time = phase == Phase.COUNT || phase == Phase.INTRO ? 0 : (phase == Phase.RACE ? now() - raceStart : Math.max(0, phaseStart - raceStart));
 		for (Racer r : racers.values()) {
 			ServerPlayer p = s.getPlayerList().getPlayer(r.id);
 			if (p == null) continue;
