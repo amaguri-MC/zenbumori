@@ -37,7 +37,7 @@ wrong: 裁判長|| ううむ、その証拠で何を示したいのですか？
 
 [prologue]
 line: 裁判長|| これより、{NAME} 殺害事件の審理を始めます。
-line: 裁判長|| 現場は呪いの館の最後の部屋。{NAME} は倒れているところを発見されました。
+line: 裁判長|| 現場は館の奥の最後の部屋。{NAME} は主人公を待っていましたが、到着した時にはすでに倒れていました。
 line: {DETECTIVE}|detective_normal|部屋の扉は、カードの勝負に勝つまで閉ざされたまま。つまり、現場は密室でした。
 line: {DETECTIVE}|detective_normal|犯人はまだ決まっていません。ですが、この中にいるのは確かです。
 line: {DETECTIVE}|detective_normal|{PLAYER} さん、証言の矛盾を見つけたら、証拠をつきつけてください。
