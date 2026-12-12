@@ -23,7 +23,7 @@ public final class ChameleonNet {
 		}
 	}
 
-	/** C2S: 操作（0〜3 = ポーズ、10 = 次のポーズ、20/21 = お絵描き画面を開いた/閉じた）。 */
+	/** C2S: 操作（0〜3 = ポーズ、10 = 次のポーズ、20/21 = お絵描き画面を開いた/閉じた、30 = 遊び方を閉じた）。 */
 	public record Action(int action) implements CustomPacketPayload {
 		public static final Type<Action> TYPE = new Type<>(Zenbumori.id("chameleon_action"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.composite(
@@ -52,7 +52,7 @@ public final class ChameleonNet {
 
 	/**
 	 * S2C: 進行。phase 0 なし・1 前口上・2 準備・3 鬼・4 結果。left/total は残り tick と全体。
-	 * meter = 自分の見つかりそう度 0〜100（-1 = 隠れていない・見つかった）、seen = 今まさに霊に見られている。
+	 * meter = 自分の見つかりそう度 0〜100（-1 = 隠れていない・見つかった、-2 = 準備中で遊び方を読んでいる人を待っている）、seen = 今まさに霊に見られている。
 	 * alive/hiders = 残り人数/全員。board = 結果発表の表（1 行 1 人「名前\t見落とされた回数\t見つかった順(0=逃げ切り)\t見つかった時の残り秒」）。
 	 */
 	public record State(int phase, int left, int total, int meter, boolean seen, int alive, int hiders, int pose, String board) implements CustomPacketPayload {

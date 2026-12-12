@@ -64,6 +64,10 @@ public final class Chameleon {
 	private static int foundCount = 0;
 	private static int allFoundAt = -1;
 	private static String board = "";
+	/** 遊び方をまだ閉じていない人（全員閉じるまで準備の 60 秒を止める。放置対策で最長 RULES_MAX）。 */
+	private static final java.util.Set<UUID> READING = new java.util.HashSet<>();
+	private static int rulesWait = 0;
+	static final int RULES_MAX = 2400;
 	private static final Map<UUID, Hider> HIDERS = new LinkedHashMap<>();
 	private static final Map<UUID, int[]> PAINTS = new LinkedHashMap<>();
 
@@ -162,6 +166,14 @@ public final class Chameleon {
 				if (ticks >= INTRO_T) beginPrep();
 			}
 			case PH_PREP -> {
+				if (waitingRules()) {
+					// 遊び方を読んでいる間は準備のタイマーを止める
+					ticks = 0;
+					rulesWait++;
+					tickPrep();
+					if (rulesWait % 10 == 0) sendStateAll();
+					return;
+				}
 				tickPrep();
 				int left = PREP_T - ticks;
 				if (left == 200) sfxAll("minecraft:block.note_block.bell", 0.8f);
@@ -181,6 +193,16 @@ public final class Chameleon {
 		if (phase != PH_NONE && ticks % 10 == 0) sendStateAll();
 	}
 
+	/** まだ遊び方を読んでいる人がいるか（落ちた人は待たない）。 */
+	private static boolean waitingRules() {
+		if (READING.isEmpty() || rulesWait >= RULES_MAX) {
+			READING.clear();
+			return false;
+		}
+		READING.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+		return !READING.isEmpty();
+	}
+
 	private static void setPhase(int p) {
 		phase = p;
 		ticks = 0;
@@ -190,6 +212,9 @@ public final class Chameleon {
 	private static void beginPrep() {
 		MinecraftServer s = server;
 		for (ServerPlayer p : Director.party(s)) addHider(p);
+		READING.clear();
+		for (ServerPlayer p : Director.party(s)) READING.add(p.getUUID());
+		rulesWait = 0;
 		setPhase(PH_PREP);
 		Director.telop(s, "じゅんび 60びょう", "からだに色をぬって、へやにとけこもう！", 0xFFE04A, 70);
 		Director.objective(s, "体をまわりの色にぬって、部屋のどこかに隠れよう（G：お絵かき　V：色をひろう　C：ポーズ）");
@@ -288,6 +313,7 @@ public final class Chameleon {
 		}
 		HIDERS.clear();
 		PAINTS.clear();
+		READING.clear();
 		ghost = null;
 		chasing = null;
 		board = "";
@@ -657,6 +683,16 @@ public final class Chameleon {
 		if (phase != PH_PREP && phase != PH_SEEK) return;
 		Hider h = HIDERS.get(p.getUUID());
 		if (h == null || h.found()) return;
+		if (action == 30) {
+			// 遊び方を閉じた
+			if (READING.remove(p.getUUID()) && phase == PH_PREP && READING.isEmpty()) {
+				ticks = 0;
+				Director.telop(server, "よーい、スタート！", "準備 60 びょう", 0xFFE04A, 40);
+				sfxAll("minecraft:block.note_block.bell", 1.2f);
+				sendStateAll();
+			}
+			return;
+		}
 		if (action == 20 || action == 21) {
 			h.painting = action == 20 && phase == PH_PREP;
 			return;
@@ -723,6 +759,7 @@ public final class Chameleon {
 		};
 		Hider h = HIDERS.get(p.getUUID());
 		int meter = h == null || h.found() || phase != PH_SEEK ? -1 : (int) Math.min(100, Math.round(h.meter * 100));
+		if (phase == PH_PREP && !READING.isEmpty()) meter = -2; // 遊び方を読んでいる人を待っている（タイマー停止中）
 		boolean seen = h != null && h.seen && !h.found();
 		ServerPlayNetworking.send(p, new ChameleonNet.State(phase, Math.max(0, total - ticks), total, meter, seen, alive(), HIDERS.size(),
 			h == null ? 0 : h.pose, phase == PH_RESULT ? board : ""));
