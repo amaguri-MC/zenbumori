@@ -13,11 +13,11 @@ import java.util.SplittableRandom;
 /**
  * 呪いのカードデュエル（画面ゲーム "card"）の中身。MC 非依存・決定的。
  * 流れ：箱がパックに変わる → パック開封 → デッキ完成 → デュエル → 決着。
- * args: tries=N（負けた回数）, boxes=N（拾った箱）, pack_seed=N, opened=1（再挑戦：開封をとばす）, name=ヒロインの名前
+ * args: tries=N（負けた回数）, boxes=N（拾った箱）, pack_seed=N, opened=1（再挑戦：開封をとばす）, name=（未使用・互換のため）
  */
 public final class CardSim implements GameSim {
-	public static final int PH_BOXES = 0, PH_PACKS = 1, PH_DECK = 2, PH_INTRO = 3, PH_DUEL = 4, PH_END = 5;
-	public static final int BOXES_T = 120, INTRO_T = 70, END_T = 110;
+	public static final int PH_BOXES = 0, PH_PACKS = 1, PH_DECK = 2, PH_INTRO = 3, PH_DUEL = 4, PH_END = 5, PH_CHALLENGE = 6;
+	public static final int BOXES_T = 120, INTRO_T = 70, END_T = 110, CHALLENGE_T = 90, CHALLENGE_HOLD = 60, DECK_HOLD = 60;
 	public static final int TURN_LIMIT_T = 900; // 1 ターン 45 秒
 	public static final int DUEL_LIMIT_T = 12000; // デュエル全体 10 分
 	public static final int MAX_TURNS = 50;
@@ -94,7 +94,7 @@ public final class CardSim implements GameSim {
 		e = CardEngine.create(seed, deck, tries);
 		aiRng = new SplittableRandom(seed * 31 + 7);
 		aiLevel = CardEngine.aiLevel(tries);
-		setPhase(opened ? PH_INTRO : PH_BOXES);
+		setPhase(PH_CHALLENGE);
 	}
 
 	/** 基本デッキに無かったカード（開封で増えたもの）に印。 */
@@ -145,6 +145,10 @@ public final class CardSim implements GameSim {
 		phaseT++;
 		while (!fx.isEmpty() && time - fx.get(0).tick() > 90) fx.remove(0);
 		switch (phase) {
+			case PH_CHALLENGE -> {
+				// 館の亡霊の登場：3 秒は何も進まない（ツッコミしろ）
+				if (phaseT >= CHALLENGE_T || (phaseT >= CHALLENGE_HOLD && In.has(p, In.OK))) setPhase(opened ? PH_INTRO : PH_BOXES);
+			}
 			case PH_BOXES -> {
 				if (phaseT >= BOXES_T || In.has(p, In.SPECIAL)) {
 					setPhase(PH_PACKS);
@@ -155,7 +159,7 @@ public final class CardSim implements GameSim {
 			}
 			case PH_PACKS -> tickPacks(p);
 			case PH_DECK -> {
-				if (phaseT > 20 && (In.has(p, In.OK) || In.has(p, In.SPECIAL)) || phaseT >= DECK_T) setPhase(PH_INTRO);
+				if (phaseT > DECK_HOLD && (In.has(p, In.OK) || In.has(p, In.SPECIAL)) || phaseT >= DECK_T) setPhase(PH_INTRO);
 			}
 			case PH_INTRO -> {
 				if (phaseT >= INTRO_T) {
@@ -223,7 +227,7 @@ public final class CardSim implements GameSim {
 		}
 		if (checkEnd()) return;
 		if (duelT >= DUEL_LIMIT_T || e.turnNo > MAX_TURNS) {
-			finish(false, "時間切れ…呪いに飲まれた");
+			finish(false, "時間切れ…亡霊に飲まれた");
 			return;
 		}
 		if (lock > 0 || pending != null) return;
@@ -289,7 +293,7 @@ public final class CardSim implements GameSim {
 			addFx(FX_PLAY, side, a[1], a[2], id);
 			pendingAt = time + delay;
 			lock = delay + 4;
-			if (side == 1) say(d.kind() == CardEngine.TRAP ? "相手はカードを1枚伏せた" : "相手は「" + cardName(id) + "」を使った！");
+			if (side == 1) say(d.kind() == CardEngine.TRAP ? "館の亡霊はカードを1枚伏せた" : "館の亡霊は「" + cardName(id) + "」を使った！");
 		} else {
 			addFx(FX_LUNGE, side, a[1], a[2], e.sides[side].field[a[1]].def);
 			pendingAt = time + 8;

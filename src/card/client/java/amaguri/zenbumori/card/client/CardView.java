@@ -48,6 +48,10 @@ public final class CardView implements GameView {
 		}
 		if (s.phase != prevPhase) {
 			switch (s.phase) {
+				case CardSim.PH_CHALLENGE -> {
+					Sfx.play(SoundEvents.ELDER_GUARDIAN_CURSE, 0.6f, 0.7f);
+					Sfx.play(SoundEvents.WARDEN_HEARTBEAT, 0.7f);
+				}
 				case CardSim.PH_PACKS -> Sfx.play(SoundEvents.ENCHANTMENT_TABLE_USE, 0.8f);
 				case CardSim.PH_DECK -> Sfx.play(SoundEvents.PLAYER_LEVELUP, 0.8f);
 				case CardSim.PH_INTRO -> Sfx.play(SoundEvents.ELDER_GUARDIAN_CURSE, 0.7f, 0.6f);
@@ -145,6 +149,7 @@ public final class CardView implements GameView {
 		if (shake > 0) pose.translate((float) Math.sin(t * 2.7) * shake * k, (float) Math.cos(t * 3.1) * shake * k);
 		pose.scale(k, k);
 		switch (s.phase) {
+			case CardSim.PH_CHALLENGE -> renderChallenge(g);
 			case CardSim.PH_BOXES -> renderBoxes(g);
 			case CardSim.PH_PACKS -> renderPacks(g);
 			case CardSim.PH_DECK -> renderDeck(g);
@@ -571,8 +576,10 @@ public final class CardView implements GameView {
 		box(g, 110, 176, 260, 40);
 		ctxt(g, "相手：「" + ENEMY_NAME + "」の呪いのデッキ", VW / 2f, 181, 0xFFE0B0C0, 0.9f);
 		ctxt(g, "ライフ " + s.e.sides[1].maxLife + "　/　あなたのライフ 20", VW / 2f, 193, 0xFFC0B8C8, 0.8f);
-		ctxt(g, "Z: デュエル開始！", VW / 2f, 204, 0xFFFFF0C0, 0.9f);
-		help(g, "Z: デュエル開始");
+		if (s.phaseT >= CardSim.DECK_HOLD) {
+			ctxt(g, "Z: デュエル開始！", VW / 2f, 204, 0xFFFFF0C0, 0.9f);
+			help(g, "Z: デュエル開始");
+		}
 	}
 
 	// ================= デュエル =================
@@ -989,6 +996,29 @@ public final class CardView implements GameView {
 		glow(g, (int) (x + FW / 2), (int) (y + 29), 26, 0xC0C0FF, 1 - a);
 	}
 
+	/** 館の亡霊の登場（3 秒は止める）。 */
+	private void renderChallenge(GuiGraphicsExtractor g) {
+		darkBg(g);
+		float pt = s.phaseT + (t - s.time);
+		float a = ease(pt / 20f);
+		g.fill(0, 0, VW, VH, alpha(0x90000000, a));
+		if (pt < 4) g.fill(0, 0, VW, VH, alpha(0xFFFFFFFF, 1 - pt / 4f));
+		glow(g, 240, 92, 80, 0x8090C0, a * (0.8f + 0.2f * (float) Math.sin(t * 0.2)));
+		float sz = 64 + (1 - a) * 30;
+		float jx = pt < 20 ? (float) Math.sin(t * 3) * 2 : 0;
+		g.fill((int) (240 - sz / 2 - 2 + jx), (int) (92 - sz / 2 - 2), (int) (240 + sz / 2 + 2 + jx), (int) (92 + sz / 2 + 2), GOLD);
+		SkinPortrait.face(g, GHOST_SKIN, 240 - sz / 2 + jx, 92 - sz / 2, sz);
+		g.fill((int) (240 - sz / 2 + jx), (int) (92 - sz / 2), (int) (240 + sz / 2 + jx), (int) (92 + sz / 2), alpha(0x50A0C0FF, a));
+		ctxt(g, ENEMY_NAME, 240, 136, alpha(0xFFE6C8DC, a), 1.6f);
+		if (pt > 14) {
+			float b = ease((pt - 14) / 10f);
+			box(g, 60, 158, 360, 34);
+			ctxt(g, "「この扉を通りたければ……", 240, 163, alpha(0xFFF0E0E8, b), 1f);
+			ctxt(g, "わしの呪いのデッキで勝負せよ……！」", 240, 177, alpha(0xFFFF8090, b), 1.2f);
+		}
+		if (s.phaseT >= CardSim.CHALLENGE_HOLD) help(g, "Z: つぎへ");
+	}
+
 	// ================= 開始・決着 =================
 	private void renderIntro(GuiGraphicsExtractor g) {
 		float pt = s.phaseT + (t - s.time);
@@ -1003,7 +1033,7 @@ public final class CardView implements GameView {
 		pose.scale(sc / 2.4f, sc / 2.4f);
 		ctxt(g, "デュエル開始", 0, -12, alpha(0xFFFFE6C8, a * (1 - out)), 2.4f);
 		pose.popMatrix();
-		ctxt(g, ENEMY_NAME + "「この扉を通りたければ…呪いのデッキで勝負せよ」", 240, 132, alpha(0xFFE0B0C0, a * (1 - out)), 0.9f);
+		ctxt(g, ENEMY_NAME + "「さあ……デュエルの始まりだ」", 240, 132, alpha(0xFFE0B0C0, a * (1 - out)), 0.9f);
 	}
 
 	private void renderEnd(GuiGraphicsExtractor g) {

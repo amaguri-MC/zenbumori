@@ -51,7 +51,7 @@ public final class CardEngine {
 		}
 	}
 
-	/** 全カード（id = 添字。絵は card/art.png の同じ番号）。{NAME} はヒロインの名前に置き換えて表示。 */
+	/** 全カード（id = 添字。絵は card/art.png の同じ番号）。{NAME} は名前に置き換えて表示（いまは使っていない）。 */
 	public static final Def[] DEFS = {
 		// ---- 旅の思い出（あなた）----
 		new Def(0, "カブ兵", MON, 1, 2, 1, 0, F_NONE, 0, C, "畑で育った勇ましい兵隊。"),
@@ -202,7 +202,7 @@ public final class CardEngine {
 		return new int[] {2, 2, 1, 1, 0, 0, 0}[clampTries(tries)];
 	}
 
-	/** 相手の最初のソウルの上乗せ（初回は呪いの力で 1 多い）。 */
+	/** 相手の最初のソウルの上乗せ（初回は 1 多い）。 */
 	public static int enemySoulBonus(int tries) {
 		return clampTries(tries) == 0 ? 1 : 0;
 	}
