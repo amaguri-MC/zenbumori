@@ -122,6 +122,11 @@ public final class FightSim implements GameSim {
 	public final java.util.List<Proj> projs = new java.util.ArrayList<>();
 
 	public int phase = PH_INTRO, phaseT, round = 1, tickNo;
+	/** 最初のラウンドの前に巨大チビの登場を見せる間（tick）。ツッコミしろ。 */
+	public int introOff = 60;
+	/** 必殺技の名前の叫び（1=ブンシンケン 2=ブンシンアッパー）と残り tick。 */
+	public int callId, callT;
+	public boolean perfect;
 	public int[] wins = new int[2];
 	public int timerTicks;
 	public int hitstop;
@@ -148,6 +153,7 @@ public final class FightSim implements GameSim {
 		e.giant = true;
 		e.hw = 24;
 		e.h = 124;
+		introOff = tries > 0 ? 20 : 60;
 		startRound(true);
 	}
 
@@ -183,7 +189,10 @@ public final class FightSim implements GameSim {
 		winner = -1;
 		phase = PH_INTRO;
 		phaseT = 0;
+		if (round > 1) introOff = 0;
 		histN = 0;
+		callT = 0;
+		perfect = false;
 		evN = 0;
 	}
 
@@ -227,15 +236,18 @@ public final class FightSim implements GameSim {
 		for (int i = 0; i < FX_N; i++) {
 			if (fxT[i] >= 0 && ++fxT[i] > 12) fxT[i] = -1;
 		}
+		if (callT > 0) callT--;
 		if (comboTimer > 0 && --comboTimer == 0) comboHits = 0;
 		if (finished) return;
 		phaseT++;
 		switch (phase) {
 			case PH_INTRO -> {
-				if (phaseT == 1) ev(EV_ROUND);
-				if (phaseT == 46) ev(EV_FIGHT);
+				int pt = phaseT - introOff;
+				if (pt <= 0 && phaseT % 20 == 10) ev(EV_STOMP);
+				if (pt == 1) ev(EV_ROUND);
+				if (pt == 46) ev(EV_FIGHT);
 				idleBoth();
-				if (phaseT >= 76) {
+				if (pt >= 76) {
 					phase = PH_FIGHT;
 					phaseT = 0;
 				}
@@ -278,7 +290,7 @@ public final class FightSim implements GameSim {
 			}
 			case PH_END -> {
 				physicsOnly();
-				if (phaseT >= 90) {
+				if (phaseT >= 120) {
 					if (wins[0] >= 2) {
 						finished = true;
 						result = "win";
@@ -412,6 +424,8 @@ public final class FightSim implements GameSim {
 				if (p.hp <= 0) p.hp = 1;
 			} else winner = 1;
 			Fighter loser = winner == 0 ? e : p;
+			Fighter wf = winner == 0 ? p : e;
+			perfect = wf.hp >= wf.maxHp;
 			loser.st = S_KD;
 			if (loser.vy <= 0 && loser.y <= 0) {
 				loser.vy = 3.2;
@@ -546,6 +560,10 @@ public final class FightSim implements GameSim {
 		f.hitDone = false;
 		f.connected = false;
 		Move m = MOVES[mv];
+		if (f == p && (mv == M_FIRE || mv == M_UPPER)) {
+			callId = mv == M_FIRE ? 1 : 2;
+			callT = 36;
+		}
 		if (mv == M_UPPER) {
 			f.vy = 5.6;
 			f.vx = f.face * 0.9;

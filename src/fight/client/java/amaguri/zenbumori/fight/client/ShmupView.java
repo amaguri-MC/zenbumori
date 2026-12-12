@@ -251,6 +251,16 @@ public final class ShmupView implements GameView {
 			Draw.centered(g, font, (String) f[2], ((Double) f[0]).floatValue(), ((Double) f[1]).floatValue(), (a << 24) | ((Integer) f[4] & 0xFFFFFF), 0.9f);
 		}
 		if (sim.hurtFlash > 0) g.fill(0, 0, FW, FH, ((sim.hurtFlash * 4) << 24) | 0xFF2020);
+		// スペルカード風の宣言（ボスの攻撃が変わるたび）
+		if (sim.spellT > 0 && sim.bossState == 2) {
+			float e = Math.min(1f, (110 - sim.spellT) / 8f);
+			int a = Math.min(255, sim.spellT * 12);
+			int w2 = (int) (FW * e);
+			g.fill(FW - w2, 6, FW, 20, (Math.min(200, a) << 24) | 0x601030);
+			g.fill(FW - w2, 20, FW, 21, (a << 24) | 0xFFD070);
+			String nm = sim.spellName;
+			Draw.text(g, font, nm, FW - font.width(nm) * 0.9f - 6, 9, (a << 24) | 0xFFFFFF, 0.9f);
+		}
 		// バナー
 		if (sim.bannerT > 0) {
 			int a = Math.min(255, sim.bannerT * 10);
@@ -408,7 +418,8 @@ public final class ShmupView implements GameView {
 		amaguri.zenbumori.client.SkinPortrait.face(g, "heroine", vw / 2 - 18, 86 + bob, 36);
 		Draw.centered(g, font, sim.heroine, vw / 2f, 140, 0xFFFFE0F0, 1.3f);
 		Draw.centered(g, font, "ヒロイン", vw / 2f, 154, 0xFFB090C0, 0.9f);
-		Draw.text(g, font, "POWER", x0 + 4, 176, 0xFFFFD070, 1f);
+		for (int i = 0; i < 3; i++) Draw.text(g, font, "★", x0 + 4 + i * 12, 165, i < sim.lives() ? 0xFFFFE060 : 0xFF403050, 1.2f);
+		Draw.text(g, font, "POWER", x0 + 4, 180, 0xFFFFD070, 1f);
 		for (int i = 0; i < 4; i++) g.fill((int) (x0 + 4 + i * 14), 188, (int) (x0 + 14 + i * 14), 194, i < sim.power ? 0xFFFF80B0 : 0xFF403050);
 		Draw.text(g, font, "BOMB", x0 + 4, 204, 0xFFFFD070, 1f);
 		for (int i = 0; i < 3; i++) Draw.text(g, font, i < sim.bombs ? "◆" : "◇", x0 + 4 + i * 12, 216, i < sim.bombs ? 0xFF80E0FF : 0xFF405070, 1.3f);

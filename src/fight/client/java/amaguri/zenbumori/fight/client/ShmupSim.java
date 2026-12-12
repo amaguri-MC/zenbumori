@@ -15,7 +15,7 @@ import java.util.SplittableRandom;
  */
 public final class ShmupSim implements GameSim {
 	public static final int FW = 224, FH = 288;
-	public static final int BOSS_START = 3000, BOSS_LIMIT = 3780, END_WAIT = 160;
+	public static final int BOSS_START = 3000, BOSS_LIMIT = 3780, END_WAIT = 200;
 	// イベント
 	public static final int EV_BREAK = 1, EV_HIT = 2, EV_HURT = 3, EV_BOMB = 4, EV_BOSS = 5, EV_POWER = 6, EV_LINE_CLEAR = 7, EV_END = 8,
 		EV_BOSS_BREAK = 9, EV_SHOT = 10, EV_BOSS_DOWN = 11;
@@ -80,6 +80,14 @@ public final class ShmupSim implements GameSim {
 	public String banner = "";
 	public int bannerT;
 	public int bombT;
+	public int hitsTaken;
+	public String spellName = "";
+	public int spellT, lastSpell = -1;
+	public static final String[] SPELLS = {"環符「ぐるぐる文字」", "狙符「三筋の終幕」", "雨符「エンドロール大雨」"};
+
+	public int lives() {
+		return Math.max(0, 3 - hitsTaken);
+	}
 
 	// イベント（このtickの分）
 	public final int[] evCode = new int[48];
@@ -217,6 +225,7 @@ public final class ShmupSim implements GameSim {
 		if (finished) return;
 		t++;
 		if (bannerT > 0) bannerT--;
+		if (spellT > 0) spellT--;
 		if (inv > 0) inv--;
 		if (hurtFlash > 0) hurtFlash--;
 		if (comboT > 0 && --comboT == 0) combo = 0;
@@ -503,7 +512,13 @@ public final class ShmupSim implements GameSim {
 		int n = (t / 8) % 24;
 		Ch c = pickAlive(ln);
 		if (c == null) return;
-		switch ((t / 100) % 3) {
+		int sp = (t / 100) % 3;
+		if (sp != lastSpell) {
+			lastSpell = sp;
+			spellName = SPELLS[sp];
+			spellT = 110;
+		}
+		switch (sp) {
 			case 0 -> {
 				for (int k = 0; k < 24; k += 2) bullet(c.x, c.y + 10, DIR[(k + n) % 24][0] * 1.0, DIR[(k + n) % 24][1] * 1.0, 0, 0);
 				ln.fireT = 34 - phase * 6;
@@ -647,6 +662,7 @@ public final class ShmupSim implements GameSim {
 	}
 
 	private void hit() {
+		hitsTaken++;
 		inv = 90;
 		hurtFlash = 20;
 		int loss = Math.min(score, 400);
