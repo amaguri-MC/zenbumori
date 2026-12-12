@@ -38,7 +38,8 @@ public final class FarmItems {
 	private static Item reg(String name, String ja, int stack, Rarity rarity) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Zenbumori.id(name));
 		Item item = new Item(new Item.Properties().setId(key).stacksTo(stack).rarity(rarity)
-			.component(DataComponents.ITEM_NAME, Component.literal(ja)));
+			.component(DataComponents.ITEM_NAME, Component.literal(ja))
+			.component(DataComponents.CUSTOM_NAME, Component.literal(ja).withStyle(st -> st.withItalic(false))));
 		ALL.add(item);
 		return Registry.register(BuiltInRegistries.ITEM, key, item);
 	}

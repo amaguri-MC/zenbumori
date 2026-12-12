@@ -1,7 +1,22 @@
 {
+	"item.zenbumori.farm_hoe": "自作のクワ",
+	"item.zenbumori.farm_watering_can": "じょうろ",
+	"item.zenbumori.farm_egg": "ふしぎな卵",
+	"item.zenbumori.farm_turnip_seeds": "カブのたね",
+	"item.zenbumori.farm_turnip": "カブ",
+	"item.zenbumori.farm_tomato_seeds": "トマトのたね",
+	"item.zenbumori.farm_tomato": "トマト",
+	"item.zenbumori.farm_eggplant_seeds": "ナスのたね",
+	"item.zenbumori.farm_eggplant": "ナス",
+	"item.zenbumori.farm_melon_seeds": "スイカのたね",
+	"item.zenbumori.farm_melon": "スイカ",
+	"block.zenbumori.farm_soil": "耕した土",
+	"block.zenbumori.farm_crop": "作物",
+	"block.zenbumori.farm_egg": "ふしぎな卵",
+	"block.zenbumori.farm_incubator": "孵卵器",
 	"item.zenbumori.fps_love_blaster": "ラブシューター",
 	"key.zenbumori.fps_special": "ラブボム（FPS 章）",
 	"key.category.zenbumori.fps": "ぜんぶもり FPS",
 	"entity.zenbumori.race_kart": "カート",
-	"entity.zenbumori.race_object": "コースの物"
+	"entity.zenbumori.race_object": "アイテムボックス"
 }

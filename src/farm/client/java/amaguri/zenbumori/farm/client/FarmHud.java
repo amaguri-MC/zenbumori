@@ -14,7 +14,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** 牧場 HUD：右上に飾りの日付時計と所持金、出荷した時に「+80G」が舞い上がる。 */
 final class FarmHud {
-	static int gold = 0, goal = 1000, phase = 0;
+	static int gold = 0, goal = 10000, phase = 0;
 	private static int shownGold = 0;
 	private static long bumpAt = -10000;
 	private static long startMs = 0;
