@@ -25,6 +25,7 @@ public final class ShmupView implements GameView {
 	private int flashFx;
 
 	public ShmupView(ShmupSim sim) {
+		amaguri.zenbumori.farm.client.HintBar.reset();
 		this.sim = sim;
 		for (double[] s : stars) {
 			s[0] = vr.nextDouble() * ShmupSim.FW;
@@ -44,6 +45,7 @@ public final class ShmupView implements GameView {
 
 	@Override
 	public void afterTick() {
+		hints();
 		for (int i = 0; i < sim.evN; i++) {
 			double x = sim.evX[i], y = sim.evY[i];
 			switch (sim.evCode[i]) {
@@ -105,12 +107,28 @@ public final class ShmupView implements GameView {
 
 	// ---------------------------------------------------------------- 描画
 
+	private void hints() {
+		if (sim.gate.open) return;
+		for (int i = 0; i < sim.evN; i++) {
+			switch (sim.evCode[i]) {
+				case ShmupSim.EV_BOMB -> amaguri.zenbumori.farm.client.HintBar.offer("shmup.bomb", "ボム：画面の弾を全部消して、敵に大ダメージ。使える数は ◆ の数だけ");
+				case ShmupSim.EV_HURT -> amaguri.zenbumori.farm.client.HintBar.offer("shmup.hurt", "被弾！ ★が減ってスコアも下がる。でも、やられてもエンドロールは続くよ");
+				case ShmupSim.EV_POWER -> amaguri.zenbumori.farm.client.HintBar.offer("shmup.power", "パワーアップ！ ショットが強くなった（POWER ゲージ）");
+				case ShmupSim.EV_BOSS -> amaguri.zenbumori.farm.client.HintBar.offer("shmup.boss", "WARNING！ 最後の「THE END」が来た。弾幕をよけながら撃ち崩そう");
+				case ShmupSim.EV_LINE_CLEAR -> amaguri.zenbumori.farm.client.HintBar.offer("shmup.clear", "1 列ぜんぶ崩すと、クリアボーナスが入る");
+				default -> {}
+			}
+		}
+		if (sim.slow) amaguri.zenbumori.farm.client.HintBar.offer("shmup.slow", "ゆっくり移動（Shift）：細かく動けるので、弾のすき間をぬけやすい");
+	}
+
 	@Override
 	public void render(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
 		renderGame(g, font, w, h, partial);
 		if (sim.gate.open) {
 			amaguri.zenbumori.farm.client.HelpCard.render(g, font, w, h, amaguri.zenbumori.farm.client.HelpPages.of("shmup", null), sim.gate.shortMode, sim.gate.t);
 		} else {
+			amaguri.zenbumori.farm.client.HintBar.draw(g, font, w, 14);
 			amaguri.zenbumori.farm.client.HelpCard.objective(g, font, w, 2, "もくてき：弾をよけて、最後の「THE END」まで進もう！");
 		}
 	}
