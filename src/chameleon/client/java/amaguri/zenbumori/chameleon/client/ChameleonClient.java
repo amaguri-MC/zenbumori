@@ -125,10 +125,16 @@ public final class ChameleonClient {
 	/** 視線の先のブロックの色を拾う（24 ブロック先まで）。 */
 	static void spoit(Minecraft mc) {
 		HitResult hr = mc.player.pick(24.0, 1.0f, false);
-		if (!(hr instanceof BlockHitResult bh) || hr.getType() != HitResult.Type.BLOCK || mc.level == null) {
+		if (!(hr instanceof BlockHitResult bh) || hr.getType() != HitResult.Type.BLOCK) {
 			Sfx.play("minecraft:block.note_block.bass", 0.6f);
 			return;
 		}
+		spoitBlock(mc, bh);
+	}
+
+	/** そのブロックの面の色をパレットへ（お絵描き画面の右クリックからも）。 */
+	static void spoitBlock(Minecraft mc, BlockHitResult bh) {
+		if (mc.level == null) return;
 		BlockPos pos = bh.getBlockPos();
 		BlockState st = mc.level.getBlockState(pos);
 		boolean top = bh.getDirection().getAxis() == Direction.Axis.Y;

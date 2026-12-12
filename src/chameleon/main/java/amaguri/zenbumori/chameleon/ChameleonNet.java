@@ -23,7 +23,7 @@ public final class ChameleonNet {
 		}
 	}
 
-	/** C2S: 操作（0〜3 = ポーズ、10 = 次のポーズ）。 */
+	/** C2S: 操作（0〜3 = ポーズ、10 = 次のポーズ、20/21 = お絵描き画面を開いた/閉じた）。 */
 	public record Action(int action) implements CustomPacketPayload {
 		public static final Type<Action> TYPE = new Type<>(Zenbumori.id("chameleon_action"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.composite(

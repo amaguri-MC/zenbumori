@@ -82,6 +82,8 @@ public final class Chameleon {
 		double meter;
 		boolean seen;
 		int pose = ActorEntity.POSE_STAND;
+		/** お絵描き画面を開いている（立ちポーズで向きを止める＝カメラが回って塗れる）。 */
+		boolean painting;
 		int poseChangedTick = -1000;
 		Vec3 anchor;
 		Vec3 lastPos;
@@ -192,6 +194,8 @@ public final class Chameleon {
 		for (Hider h : HIDERS.values()) {
 			ServerPlayer p = s.getPlayerList().getPlayer(h.id);
 			ActorEntity b = ensureBody(h, p);
+			h.painting = false;
+			if (b != null) b.setActorPose(h.pose);
 			if (b != null) {
 				h.lastPos = b.position();
 				h.lastHead = b.getYHeadRot();
@@ -358,9 +362,19 @@ public final class Chameleon {
 			// 部屋から出すぎたら戻す
 			if (p.level() == Stage.level(s) && p.position().subtract(room).horizontalDistance() > 16) Stage.tp(p, "mansion.hide_room");
 			if (b != null) {
-				b.snapTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0f);
-				b.setYBodyRot(p.getYRot());
-				b.setYHeadRot(h.pose == ActorEntity.POSE_LYING ? p.getYRot() : p.getYHeadRot());
+				if (h.painting) {
+					// 塗っている間：向きはそのまま・立ちポーズ・首はまっすぐ（クリックした所に塗れるように）
+					float yaw = b.getYRot();
+					b.snapTo(p.getX(), p.getY(), p.getZ(), yaw, 0f);
+					b.setYBodyRot(yaw);
+					b.setYHeadRot(yaw);
+					if (b.actorPose() != ActorEntity.POSE_STAND) b.setActorPose(ActorEntity.POSE_STAND);
+				} else {
+					b.snapTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0f);
+					b.setYBodyRot(p.getYRot());
+					b.setYHeadRot(h.pose == ActorEntity.POSE_LYING ? p.getYRot() : p.getYHeadRot());
+					if (b.actorPose() != h.pose) b.setActorPose(h.pose);
+				}
 			}
 		}
 	}
@@ -635,11 +649,15 @@ public final class Chameleon {
 		if (phase != PH_PREP && phase != PH_SEEK) return;
 		Hider h = HIDERS.get(p.getUUID());
 		if (h == null || h.found()) return;
+		if (action == 20 || action == 21) {
+			h.painting = action == 20 && phase == PH_PREP;
+			return;
+		}
 		int pose = action == 10 ? (h.pose + 1) % 4 : action;
 		if (pose < 0 || pose > 3 || pose == h.pose) return;
 		h.pose = pose;
 		ActorEntity b = ensureBody(h, p);
-		if (b != null) b.setActorPose(pose);
+		if (b != null && !h.painting) b.setActorPose(pose);
 		if (phase == PH_SEEK) h.poseChangedTick = ticks;
 		sendState(p);
 	}

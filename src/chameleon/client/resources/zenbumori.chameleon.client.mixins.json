@@ -3,6 +3,7 @@
 	"package": "amaguri.zenbumori.chameleon.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"CameraMixin",
 		"ChameleonHudMixin"
 	],
 	"injectors": {

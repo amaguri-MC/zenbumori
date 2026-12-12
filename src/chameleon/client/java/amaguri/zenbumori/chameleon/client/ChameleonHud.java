@@ -114,7 +114,7 @@ final class ChameleonHud {
 		String poseName = ChameleonClient.POSE_NAMES[Math.max(0, Math.min(3, ChameleonClient.pose))];
 		String[] lines = seek
 			? new String[] {"うごかないで やりすごそう", "マウス：見まわす（首がうごく）", "C：ポーズ「" + poseName + "」→かえると目立つ"}
-			: new String[] {"G：お絵かき画面", "V：見ている所の色をひろう", "C：ポーズ「" + poseName + "」"};
+			: new String[] {"G：お絵かき（体を直接ぬる）", "V：見ている所の色をひろう", "C：ポーズ「" + poseName + "」"};
 		if (seek && ChameleonClient.meter < 0) lines = new String[] {"みつかった…　自由に見てまわれる"};
 		int w = 0;
 		for (String l : lines) w = Math.max(w, font.width(l));
