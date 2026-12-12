@@ -55,39 +55,39 @@ public final class CardEngine {
 	public static final Def[] DEFS = {
 		// ---- 旅の思い出（あなた）----
 		new Def(0, "カブ兵", MON, 1, 2, 1, 0, F_NONE, 0, C, "畑で育った勇ましい兵隊。"),
-		new Def(1, "ナスの盾", MON, 2, 1, 4, K_GUARD, F_NONE, 0, C, "守護"),
+		new Def(1, "ナスの盾", MON, 2, 1, 4, K_GUARD, F_NONE, 0, C, "守護（守備表示で出る）"),
 		new Def(2, "ぷにまる", MON, 2, 2, 3, 0, F_NONE, 0, C, "ぷにぷにの丸いスライム。"),
-		new Def(3, "トマト砲台", MON, 2, 1, 3, 0, F_SUM_FACE, 1, C, "出たとき、相手に1ダメージ。"),
-		new Def(4, "特製オムライス", SPELL, 2, 0, 0, 0, S_HEAL, 5, C, "自分のライフを5回復。"),
-		new Def(5, "ことわる", TRAP, 1, 0, 0, 0, T_ATK_DMG, 3, C, "罠：相手が攻撃したとき、そのモンスターに3ダメージ。"),
+		new Def(3, "トマト砲台", MON, 2, 1, 3, 0, F_SUM_FACE, 1, C, "召喚したとき、相手に200ダメージ。"),
+		new Def(4, "特製オムライス", SPELL, 2, 0, 0, 0, S_HEAL, 5, C, "自分のライフを1000回復。"),
+		new Def(5, "ことわる", TRAP, 1, 0, 0, 0, T_ATK_DMG, 3, C, "罠：相手が攻撃したとき、そのモンスターに600ダメージ。"),
 		new Def(6, "ニワトリ隊長", MON, 3, 3, 3, 0, F_NONE, 0, C, "小屋の見張り番。"),
 		new Def(7, "ぴよもち", MON, 3, 3, 2, K_HASTE, F_NONE, 0, R, "速攻"),
-		new Def(8, "ふわりん", MON, 4, 4, 5, 0, F_SUM_HEAL, 3, R, "出たとき、自分のライフを3回復。"),
-		new Def(9, "ラブブラスター", SPELL, 3, 0, 0, 0, S_DMG_ANY, 4, R, "相手のモンスターか相手に4ダメージ。"),
+		new Def(8, "ふわりん", MON, 4, 4, 5, 0, F_SUM_HEAL, 3, R, "召喚したとき、自分のライフを600回復。"),
+		new Def(9, "ラブブラスター", SPELL, 3, 0, 0, 0, S_DMG_ANY, 4, R, "相手のモンスターか相手に800ダメージ。"),
 		new Def(10, "数字の扉「×2」", SPELL, 2, 0, 0, 0, S_DOUBLE, 2, R, "味方のモンスター1体の攻撃力を2倍。"),
-		new Def(11, "数字の扉「−30」", SPELL, 2, 0, 0, 0, S_WEAKEN, 3, R, "相手のモンスター1体の攻撃力と体力を−3。"),
-		new Def(12, "ねむる", TRAP, 2, 0, 0, 0, T_ATK_NEGATE_HEAL, 2, R, "罠：相手の攻撃を無効にし、ライフを2回復。"),
-		new Def(13, "黄金スイカ", MON, 6, 6, 7, K_GUARD, F_NONE, 0, SR, "守護"),
-		new Def(14, "数字の扉「+100」", SPELL, 4, 0, 0, 0, S_BUFF_ALL, 2, SR, "味方のモンスター全部を+2/+2。"),
-		new Def(15, "ガランの荷車", MON, 5, 4, 5, 0, F_SUM_DRAW, 2, SR, "出たとき、カードを2枚引く。"),
-		new Def(16, "ジゲンシンカ", SPELL, 5, 0, 0, 0, S_DMG_ANY, 8, SR, "相手のモンスターか相手に8ダメージ。"),
-		new Def(17, "呪いのたまご", MON, 4, 6, 7, K_GUARD, F_SUM_SELF, 2, CR, "守護。出たとき、自分に2ダメージ。"),
-		new Def(18, "告白の手紙", SPELL, 5, 0, 0, 0, S_AOE, 4, CR, "相手のモンスター全部に4ダメージ。"),
+		new Def(11, "数字の扉「−30」", SPELL, 2, 0, 0, 0, S_WEAKEN, 3, R, "相手のモンスター1体の攻撃力と守備力を−600。"),
+		new Def(12, "ねむる", TRAP, 2, 0, 0, 0, T_ATK_NEGATE_HEAL, 2, R, "罠：相手の攻撃を無効にし、ライフを400回復。"),
+		new Def(13, "黄金スイカ", MON, 6, 6, 7, K_GUARD, F_NONE, 0, SR, "守護（守備表示で出る）"),
+		new Def(14, "数字の扉「+100」", SPELL, 4, 0, 0, 0, S_BUFF_ALL, 2, SR, "味方のモンスター全部の攻撃力・守備力+400。"),
+		new Def(15, "ガランの荷車", MON, 5, 4, 5, 0, F_SUM_DRAW, 2, SR, "召喚したとき、カードを2枚ドロー。"),
+		new Def(16, "ジゲンシンカ", SPELL, 5, 0, 0, 0, S_DMG_ANY, 8, SR, "相手のモンスターか相手に1600ダメージ。"),
+		new Def(17, "呪いのたまご", MON, 4, 6, 7, K_GUARD, F_SUM_SELF, 2, CR, "守護。召喚したとき、自分に400ダメージ。"),
+		new Def(18, "告白の手紙", SPELL, 5, 0, 0, 0, S_AOE, 4, CR, "相手のモンスター全部に800ダメージ。"),
 		// ---- 呪いのデッキ（相手）----
 		new Def(19, "ヒトダマ", MON, 1, 2, 1, 0, F_NONE, 0, C, "ゆらゆら燃える青い火。"),
 		new Def(20, "幽霊", MON, 2, 2, 3, 0, F_NONE, 0, C, "うらめしや…"),
-		new Def(21, "呪いの人形", MON, 3, 2, 4, K_GUARD, F_END_FACE, 1, C, "守護。ターンの終わりに相手に1ダメージ。"),
-		new Def(22, "ポルターガイスト", MON, 3, 3, 2, 0, F_SUM_AOE, 1, C, "出たとき、相手のモンスター全部に1ダメージ。"),
-		new Def(23, "生気を吸う", SPELL, 3, 0, 0, 0, S_DRAIN, 3, C, "相手に3ダメージ、自分のライフを3回復。"),
+		new Def(21, "呪いの人形", MON, 3, 2, 4, K_GUARD, F_END_FACE, 1, C, "守護。ターンの終わりに相手に200ダメージ。"),
+		new Def(22, "ポルターガイスト", MON, 3, 3, 2, 0, F_SUM_AOE, 1, C, "召喚したとき、相手のモンスター全部に200ダメージ。"),
+		new Def(23, "生気を吸う", SPELL, 3, 0, 0, 0, S_DRAIN, 3, C, "相手に600ダメージ、自分のライフを600回復。"),
 		new Def(24, "金縛り", TRAP, 2, 0, 0, 0, T_ATK_NEGATE, 0, C, "罠：相手の攻撃を無効にする。"),
-		new Def(25, "かごめかごめ", TRAP, 2, 0, 0, 0, T_SUMMON_DMG, 3, C, "罠：相手がモンスターを出したとき、それに3ダメージ。"),
+		new Def(25, "かごめかごめ", TRAP, 2, 0, 0, 0, T_SUMMON_DMG, 3, C, "罠：相手がモンスターを召喚したとき、それに600ダメージ。"),
 		new Def(26, "呪いの鏡", TRAP, 3, 0, 0, 0, T_SPELL_COUNTER, 0, R, "罠：相手の魔法を無効にする。"),
-		new Def(27, "呪ってやる", SPELL, 4, 0, 0, 0, S_CURSE_ALL, 2, R, "相手のモンスター全部と相手に2ダメージ。"),
+		new Def(27, "呪ってやる", SPELL, 4, 0, 0, 0, S_CURSE_ALL, 2, R, "相手のモンスター全部と相手に400ダメージ。"),
 		new Def(28, "首なし武者", MON, 5, 5, 4, K_HASTE, F_NONE, 0, SR, "速攻"),
-		new Def(29, "がしゃどくろ", MON, 6, 6, 7, K_GUARD, F_NONE, 0, SR, "守護"),
-		new Def(30, "亡霊の怨念", MON, 7, 7, 7, 0, F_SUM_AOE, 2, CR, "出たとき、相手のモンスター全部に2ダメージ。"),
-		new Def(31, "さまよう手", MON, 2, 3, 2, 0, F_DEATH_FACE, 1, C, "やられたとき、相手に1ダメージ。"),
-		new Def(32, "魂の刈り取り", SPELL, 3, 0, 0, 0, S_DMG_MON, 5, R, "相手のモンスター1体に5ダメージ。"),
+		new Def(29, "がしゃどくろ", MON, 6, 6, 7, K_GUARD, F_NONE, 0, SR, "守護（守備表示で出る）"),
+		new Def(30, "亡霊の怨念", MON, 7, 7, 7, 0, F_SUM_AOE, 2, CR, "召喚したとき、相手のモンスター全部に400ダメージ。"),
+		new Def(31, "さまよう手", MON, 2, 3, 2, 0, F_DEATH_FACE, 1, C, "破壊されたとき、相手に200ダメージ。"),
+		new Def(32, "魂の刈り取り", SPELL, 3, 0, 0, 0, S_DMG_MON, 5, R, "相手のモンスター1体に1000ダメージ。"),
 	};
 
 	public static Def def(int id) {
@@ -231,6 +231,9 @@ public final class CardEngine {
 	}
 
 	// ---- 状態 ----
+	/** 画面に出す時の倍率（ライフ 20 → 4000、攻撃力 3 → 600）。ルールの計算は小さい数のまま。 */
+	public static final int DISP = 200;
+
 	public static final int SLOTS = 5, TRAPS = 2, HAND_MAX = 9, SOUL_MAX = 10;
 
 	public static final class Mon {

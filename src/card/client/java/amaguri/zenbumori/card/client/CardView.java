@@ -28,6 +28,7 @@ public final class CardView implements GameView {
 	static final String[] KIND = {"モンスター", "魔法", "罠"};
 
 	private final CardSim s;
+	private final float[] shownLife = {-1, -1};
 	private Font font;
 	private float t;
 	// 効果音用の前回の値
@@ -48,9 +49,16 @@ public final class CardView implements GameView {
 		}
 		if (s.phase != prevPhase) {
 			switch (s.phase) {
+				case CardSim.PH_CHALLENGE -> {
+					Sfx.play(SoundEvents.ELDER_GUARDIAN_CURSE, 0.6f, 0.7f);
+					Sfx.play(SoundEvents.WARDEN_HEARTBEAT, 0.7f);
+				}
 				case CardSim.PH_PACKS -> Sfx.play(SoundEvents.ENCHANTMENT_TABLE_USE, 0.8f);
 				case CardSim.PH_DECK -> Sfx.play(SoundEvents.PLAYER_LEVELUP, 0.8f);
-				case CardSim.PH_INTRO -> Sfx.play(SoundEvents.ELDER_GUARDIAN_CURSE, 0.7f, 0.6f);
+				case CardSim.PH_INTRO -> {
+					Sfx.play(SoundEvents.PLAYER_ATTACK_SWEEP, 0.6f);
+					Sfx.play(SoundEvents.BEACON_ACTIVATE, 1.2f);
+				}
 				case CardSim.PH_END -> {
 					if (s.won) Sfx.play(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f);
 					else Sfx.play(SoundEvents.WITHER_SPAWN, 0.6f, 0.5f);
@@ -98,6 +106,7 @@ public final class CardView implements GameView {
 			case CardEngine.EV_BUFF -> Sfx.play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.6f);
 			case CardEngine.EV_NEGATE -> Sfx.play(SoundEvents.FIRE_EXTINGUISH, 1.0f);
 			case CardEngine.EV_TURN -> {
+				Sfx.play(SoundEvents.PLAYER_ATTACK_SWEEP, 1.4f);
 				if (f.side() == 0) Sfx.play(SoundEvents.NOTE_BLOCK_BELL, 1.0f);
 				else Sfx.play(SoundEvents.WARDEN_HEARTBEAT, 1.0f);
 			}
@@ -145,6 +154,7 @@ public final class CardView implements GameView {
 		if (shake > 0) pose.translate((float) Math.sin(t * 2.7) * shake * k, (float) Math.cos(t * 3.1) * shake * k);
 		pose.scale(k, k);
 		switch (s.phase) {
+			case CardSim.PH_CHALLENGE -> renderChallenge(g);
 			case CardSim.PH_BOXES -> renderBoxes(g);
 			case CardSim.PH_PACKS -> renderPacks(g);
 			case CardSim.PH_DECK -> renderDeck(g);
@@ -311,9 +321,9 @@ public final class CardView implements GameView {
 			g.fill(5, 129, 95, 138, 0xFF0A060A);
 			int ac = a > d.atk() ? 0xFF90FF90 : a < d.atk() ? 0xFFFF8080 : 0xFFFFBE5A;
 			int hc = hpv < mh ? 0xFFFF6060 : hpv > d.hp() ? 0xFF90FF90 : 0xFF8CDCFF;
-			txt(g, "攻" + a, 7, 129.5f, ac, 0.95f);
-			String hs = "体" + hpv;
-			txt(g, hs, 93 - font.width(hs) * 0.95f, 129.5f, hc, 0.95f);
+			txt(g, "攻" + a * CardEngine.DISP, 7, 129.5f, ac, 0.9f);
+			String hs = "守" + hpv * CardEngine.DISP;
+			txt(g, hs, 93 - font.width(hs) * 0.9f, 129.5f, hc, 0.9f);
 		}
 		pose.popMatrix();
 	}
@@ -570,9 +580,11 @@ public final class CardView implements GameView {
 		}
 		box(g, 110, 176, 260, 40);
 		ctxt(g, "相手：「" + ENEMY_NAME + "」の呪いのデッキ", VW / 2f, 181, 0xFFE0B0C0, 0.9f);
-		ctxt(g, "ライフ " + s.e.sides[1].maxLife + "　/　あなたのライフ 20", VW / 2f, 193, 0xFFC0B8C8, 0.8f);
-		ctxt(g, "Z: デュエル開始！", VW / 2f, 204, 0xFFFFF0C0, 0.9f);
-		help(g, "Z: デュエル開始");
+		ctxt(g, "ライフ " + s.e.sides[1].maxLife * CardEngine.DISP + "　/　あなたのライフ " + s.e.sides[0].maxLife * CardEngine.DISP, VW / 2f, 193, 0xFFC0B8C8, 0.8f);
+		if (s.phaseT >= CardSim.DECK_HOLD) {
+			ctxt(g, "Z: デュエル開始！", VW / 2f, 204, 0xFFFFF0C0, 0.9f);
+			help(g, "Z: デュエル開始");
+		}
 	}
 
 	// ================= デュエル =================
@@ -698,7 +710,17 @@ public final class CardView implements GameView {
 				if (sd == selSide && i == selSlot) hl = 0xFFFFE08C;
 				else if (sd == tgtSide && i == tgtSlot) hl = 0xFFFF4040;
 				else if (input && sd == 0 && e.canAttack(0, i)) hl = 0xFF60E070;
-				card(g, m.def, x, y, FW, m.atk, m.hp, m.maxHp, false, hl);
+				if (CardEngine.def(m.def).guard()) {
+					// 守備表示：横向き
+					var pose = g.pose();
+					pose.pushMatrix();
+					pose.translate(x + FW / 2, y + FW * 0.7f);
+					pose.rotate((float) (Math.PI / 2));
+					pose.scale(0.86f, 0.86f);
+					card(g, m.def, -FW / 2, -FW * 0.7f, FW, m.atk, m.hp, m.maxHp, false, hl);
+					pose.popMatrix();
+					txt(g, "守備", x + 1, y + 50, 0xFF8CDCFF, 0.6f);
+				} else card(g, m.def, x, y, FW, m.atk, m.hp, m.maxHp, false, hl);
 				if (m.sick && !CardEngine.def(m.def).haste() && sd == e.turn) txt(g, "Zz", x + 30, y - 4 + (float) Math.sin(t * 0.15) * 1.5f, 0xFFB0C8FF, 0.8f);
 				if (sd == 1 && i == tgtSlot && tgtSide == 1) reticle(g, x + 21, y + 29);
 			}
@@ -709,8 +731,8 @@ public final class CardView implements GameView {
 		for (int i = 0; i < CardEngine.TRAPS; i++) {
 			int tid = e.sides[0].traps[i];
 			if (tid < 0) continue;
-			back(g, 70 + i * 18, 222, 15);
-			props(g, 74 + i * 18, 234, 7, 7, 52, 64, 10, 10);
+			back(g, 66 + i * 18, 238, 15);
+			props(g, 70 + i * 18, 250, 7, 7, 52, 64, 10, 10);
 		}
 
 		// ---- 右：ターン終了・ソウル・山札 ----
@@ -720,7 +742,7 @@ public final class CardView implements GameView {
 		g.fill(401, 109, 473, 133, 0xFF2A0C14);
 		g.fillGradient(402, 110, 472, 132, bc, 0xFF300810);
 		outline(g, 402, 110, 472, 132, GOLD, 1);
-		ctxt(g, myTurn ? "ターン終了" : "相手のターン", 437, 116, myTurn ? 0xFFFFE6DC : 0xFF9A8A90, 1f);
+		ctxt(g, myTurn ? "ターンエンド" : "相手のターン", 437, 116, myTurn ? 0xFFFFE6DC : 0xFF9A8A90, 1f);
 		// ろうそくの導火線（このターンの残り）
 		if (myTurn) {
 			float r = Math.max(0, s.turnT / (float) CardSim.TURN_LIMIT_T);
@@ -814,7 +836,7 @@ public final class CardView implements GameView {
 				g.fill(0, 0, VW, VH, alpha(0x60000000, 1 - out));
 				rays(g, 240, 115, f.side() == 1 ? 0xFF2030 : 0x80D0FF, 1 - out);
 				card(g, f.def(), 240 - w / 2, 64 - out * 30, w, -1, -1, -1, false, 0);
-				ctxt(g, f.side() == 1 ? "罠発動！" : "罠発動！", 240, 52 - out * 30, f.side() == 1 ? 0xFFFF4050 : 0xFF80E0FF, 1.6f);
+				ctxt(g, "罠カード発動！", 240, 50 - out * 30, f.side() == 1 ? 0xFFFF4050 : 0xFF80E0FF, 1.8f);
 				break;
 			}
 		}
@@ -825,7 +847,7 @@ public final class CardView implements GameView {
 			float[] p = handPos(myPlay.slot(), n, true);
 			Def d = CardEngine.def(myPlay.def());
 			float[] to = d.kind() == CardEngine.MON ? new float[] {slotX(e.sides[0].freeSlot() < 0 ? 2 : e.sides[0].freeSlot()), fieldY(0)}
-				: d.kind() == CardEngine.TRAP ? new float[] {70, 222} : new float[] {219, 90};
+				: d.kind() == CardEngine.TRAP ? new float[] {66, 238} : new float[] {219, 90};
 			float w = p[3] + (FW - p[3]) * a;
 			card(g, myPlay.def(), p[0] + (to[0] - p[0]) * a, p[1] + (to[1] - p[1]) * a, w, -1, -1, -1, false, 0xFF80D0FF);
 		}
@@ -841,9 +863,9 @@ public final class CardView implements GameView {
 			if (f.kind() == CardEngine.EV_DMG_HERO && age < 6) g.fill(0, 0, VW, VH, alpha(f.side() == 0 ? 0x40FF0000 : 0x20FF0000, 1 - age / 6f));
 			float pop = age < 4 ? 1 + (4 - age) * 0.25f : 1;
 			float a = age > 24 ? 1 - (age - 24) / 8f : 1;
-			String str = (heal ? "+" : "-") + f.amount();
-			ctxt(g, str, c[0] + 1, c[1] - 6 - age * 0.8f + 1, alpha(0xFF000000, a), 1.8f * pop);
-			ctxt(g, str, c[0], c[1] - 6 - age * 0.8f, alpha(heal ? 0xFF70FF90 : 0xFFFF3A3A, a), 1.8f * pop);
+			String str = (heal ? "+" : "-") + f.amount() * CardEngine.DISP;
+			ctxt(g, str, c[0] + 1, c[1] - 6 - age * 0.8f + 1, alpha(0xFF000000, a), 1.5f * pop);
+			ctxt(g, str, c[0], c[1] - 6 - age * 0.8f, alpha(heal ? 0xFF70FF90 : 0xFFFF3A3A, a), 1.5f * pop);
 		}
 
 		// ---- 伝言 ----
@@ -876,11 +898,30 @@ public final class CardView implements GameView {
 			ctxt(g, mine ? "あなたのターン" : "相手のターン", 240, 110, 0xFFFFFFFF, 2.4f);
 			ctxt(g, "ターン " + turn.amount(), 240, 134, mine ? 0xFFB0D0FF : 0xFFFFB0B0, 0.9f);
 			pose.popMatrix();
+			if (age >= 18 && age < 54) shout(g, mine ? "ドロー！" : "館の亡霊：ドロー！", age - 18, 36, mine ? 0xFFFFE070 : 0xFFFF7080, 60);
+		}
+		// 魔法カード発動！・召喚！・ダイレクトアタック！
+		for (int i = s.fx.size() - 1; i >= 0; i--) {
+			CardSim.Fx f = s.fx.get(i);
+			float age = t - f.tick();
+			if (age > 30) break;
+			if (f.kind() == CardEngine.EV_CAST && age < 26) {
+				shout(g, "魔法カード発動！", age, 26, 0xFF80E0FF, 104);
+				break;
+			}
+			if (f.kind() == CardEngine.EV_SUMMON && age < 18) {
+				shout(g, "「" + s.cardName(f.def()) + "」召喚！", age, 18, f.side() == 0 ? 0xFFFFE070 : 0xFFFF7080, f.side() == 0 ? 112 : 92);
+				break;
+			}
+			if (f.kind() == CardSim.FX_LUNGE && f.amount() < 0 && age < 16) {
+				shout(g, "ダイレクトアタック！", age, 16, 0xFFFF5040, 104);
+				break;
+			}
 		}
 
 		if (s.phase == CardSim.PH_DUEL) {
-			if (s.targeting) help(g, "←→: 対象を選ぶ　Z: 決定　X: 取消　V: ターン終了");
-			else if (myTurn) help(g, "←→: 選ぶ　↑↓: 手札／場／相手　Z: 出す・攻撃　X: 取消　V: ターン終了");
+			if (s.targeting) help(g, "←→: 対象を選ぶ　Z: 決定　X: 取消　V: ターンエンド");
+			else if (myTurn) help(g, "←→: 選ぶ　↑↓: 手札／場／相手　Z: 召喚・発動・攻撃　X: 取消　V: ターンエンド");
 			else help(g, "相手のターン……");
 		}
 	}
@@ -913,16 +954,22 @@ public final class CardView implements GameView {
 		if (side == 1) g.fill((int) x + 4, (int) y + 3, (int) x + 52, (int) y + 51, 0x40A0C0FF);
 		else g.fill((int) x + 4, (int) y + 3, (int) x + 52, (int) y + 51, 0x30000000);
 		if (hit != null && t - hit.tick() < 6) g.fill((int) x + 1, (int) y + 1, (int) x + 55, (int) y + 53, 0x80FF2020);
-		// ライフの宝石
-		int lx = (int) x + (side == 1 ? 56 : 52), ly = (int) y + (side == 1 ? 46 : 46);
-		disc(g, lx, ly, 10, 0xFF3A0610);
-		disc(g, lx, ly, 9, sd.life <= 5 ? 0xFFD01828 : 0xFF8C1020);
-		disc(g, lx - 2, ly - 3, 3, 0x40FFFFFF);
-		ctxt(g, String.valueOf(Math.max(0, sd.life)), lx + 0.5f, ly - 4, 0xFFFFFFFF, 1f);
+		// ライフ（大きな数字。減るときは数字が回る）
+		float target = Math.max(0, sd.life) * CardEngine.DISP;
+		if (shownLife[side] < 0) shownLife[side] = target;
+		float diff = target - shownLife[side];
+		shownLife[side] += Math.abs(diff) < 8 ? diff : diff * 0.12f;
+		int px = side == 1 ? 272 : 66, py = side == 1 ? 30 : 216;
+		g.fill(px - 1, py - 1, px + 77, py + 19, GOLD);
+		g.fillGradient(px, py, px + 76, py + 18, 0xFF2A0C14, 0xFF0E0408);
+		txt(g, "ライフ", px + 3, py + 5, 0xFFC8AA6E, 0.6f);
+		String lv = String.valueOf(Math.round(shownLife[side]));
+		int lc = sd.life * 4 <= sd.maxLife ? 0xFFFF4040 : 0xFFFFFFFF;
+		txt(g, lv, px + 74 - font.width(lv) * 1.5f, py + 3, Math.abs(diff) >= 8 ? 0xFFFFD060 : lc, 1.5f);
 		if (side == 1) {
 			String nm = ENEMY_NAME;
 			txt(g, nm, 206 - font.width(nm), 8, 0xFFE6C8DC, 1f);
-			txt(g, "手札 " + sd.hand.size(), 206 - font.width("手札 " + sd.hand.size()) * 0.75f, 18, 0xFFA898B0, 0.75f);
+			txt(g, "手札 " + sd.hand.size(), 206 - font.width("手札 " + sd.hand.size()) * 0.75f, 20, 0xFFA898B0, 0.75f);
 		} else {
 			txt(g, "あなた", 66, 205, 0xFFDCE6F0, 1f);
 		}
@@ -989,6 +1036,46 @@ public final class CardView implements GameView {
 		glow(g, (int) (x + FW / 2), (int) (y + 29), 26, 0xC0C0FF, 1 - a);
 	}
 
+	/** 掛け声の帯（斜めに差し込む）。 */
+	private void shout(GuiGraphicsExtractor g, String str, float age, float dur, int color, float y) {
+		float in = ease(age / 5f), out = age > dur - 5 ? ease((age - (dur - 5)) / 5f) : 0;
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(240 + (1 - in) * 300 - out * 300, y);
+		pose.rotate(-0.06f);
+		float sc = 2.2f;
+		int w = (int) (font.width(str) * sc / 2) + 24;
+		g.fill(-w - 6, -14, w + 6, 14, 0xD0100008);
+		g.fill(-w - 6, -14, w + 6, -12, color);
+		g.fill(-w - 6, 12, w + 6, 14, color);
+		ctxt(g, str, 1.5f, -9 + 1.5f, 0xFF000000, sc);
+		ctxt(g, str, 0, -9, color, sc);
+		pose.popMatrix();
+	}
+
+	/** 館の亡霊の登場（2〜3 秒は止める）。 */
+	private void renderChallenge(GuiGraphicsExtractor g) {
+		darkBg(g);
+		float pt = s.phaseT + (t - s.time);
+		float a = ease(pt / 20f);
+		g.fill(0, 0, VW, VH, alpha(0x90000000, a));
+		if (pt < 4) g.fill(0, 0, VW, VH, alpha(0xFFFFFFFF, 1 - pt / 4f));
+		glow(g, 240, 92, 80, 0x8090C0, a * (0.8f + 0.2f * (float) Math.sin(t * 0.2)));
+		float sz = 64 + (1 - a) * 30;
+		float jx = pt < 20 ? (float) Math.sin(t * 3) * 2 : 0;
+		g.fill((int) (240 - sz / 2 - 2 + jx), (int) (92 - sz / 2 - 2), (int) (240 + sz / 2 + 2 + jx), (int) (92 + sz / 2 + 2), GOLD);
+		SkinPortrait.face(g, GHOST_SKIN, 240 - sz / 2 + jx, 92 - sz / 2, sz);
+		g.fill((int) (240 - sz / 2 + jx), (int) (92 - sz / 2), (int) (240 + sz / 2 + jx), (int) (92 + sz / 2), alpha(0x50A0C0FF, a));
+		ctxt(g, ENEMY_NAME, 240, 136, alpha(0xFFE6C8DC, a), 1.6f);
+		if (pt > 14) {
+			float b = ease((pt - 14) / 10f);
+			box(g, 60, 158, 360, 34);
+			ctxt(g, "「この扉を通りたければ……", 240, 163, alpha(0xFFF0E0E8, b), 1f);
+			ctxt(g, "呪いのデッキで、デュエルだ……！」", 240, 177, alpha(0xFFFF8090, b), 1.2f);
+		}
+		if (s.phaseT >= CardSim.CHALLENGE_HOLD) help(g, "Z: つぎへ");
+	}
+
 	// ================= 開始・決着 =================
 	private void renderIntro(GuiGraphicsExtractor g) {
 		float pt = s.phaseT + (t - s.time);
@@ -1001,9 +1088,9 @@ public final class CardView implements GameView {
 		pose.translate(240, 104);
 		float sc = 3.2f - 0.8f * a;
 		pose.scale(sc / 2.4f, sc / 2.4f);
-		ctxt(g, "デュエル開始", 0, -12, alpha(0xFFFFE6C8, a * (1 - out)), 2.4f);
+		ctxt(g, "デュエル！", 0, -12, alpha(0xFFFFE6C8, a * (1 - out)), 2.8f);
 		pose.popMatrix();
-		ctxt(g, ENEMY_NAME + "「この扉を通りたければ…呪いのデッキで勝負せよ」", 240, 132, alpha(0xFFE0B0C0, a * (1 - out)), 0.9f);
+		ctxt(g, "あなた ライフ " + s.e.sides[0].maxLife * CardEngine.DISP + "　VS　" + ENEMY_NAME + " ライフ " + s.e.sides[1].maxLife * CardEngine.DISP, 240, 136, alpha(0xFFE0B0C0, a * (1 - out)), 0.9f);
 	}
 
 	private void renderEnd(GuiGraphicsExtractor g) {

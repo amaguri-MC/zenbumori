@@ -16,8 +16,8 @@ import java.util.SplittableRandom;
  * args: tries=N（負けた回数）, boxes=N（拾った箱）, pack_seed=N, opened=1（再挑戦：開封をとばす）, name=ヒロインの名前
  */
 public final class CardSim implements GameSim {
-	public static final int PH_BOXES = 0, PH_PACKS = 1, PH_DECK = 2, PH_INTRO = 3, PH_DUEL = 4, PH_END = 5;
-	public static final int BOXES_T = 120, INTRO_T = 70, END_T = 110;
+	public static final int PH_BOXES = 0, PH_PACKS = 1, PH_DECK = 2, PH_INTRO = 3, PH_DUEL = 4, PH_END = 5, PH_CHALLENGE = 6;
+	public static final int BOXES_T = 120, INTRO_T = 90, END_T = 110, CHALLENGE_T = 90, CHALLENGE_HOLD = 60, DECK_HOLD = 60;
 	public static final int TURN_LIMIT_T = 900; // 1 ターン 45 秒
 	public static final int DUEL_LIMIT_T = 12000; // デュエル全体 10 分
 	public static final int MAX_TURNS = 50;
@@ -94,7 +94,7 @@ public final class CardSim implements GameSim {
 		e = CardEngine.create(seed, deck, tries);
 		aiRng = new SplittableRandom(seed * 31 + 7);
 		aiLevel = CardEngine.aiLevel(tries);
-		setPhase(opened ? PH_INTRO : PH_BOXES);
+		setPhase(PH_CHALLENGE);
 	}
 
 	/** 基本デッキに無かったカード（開封で増えたもの）に印。 */
@@ -145,6 +145,10 @@ public final class CardSim implements GameSim {
 		phaseT++;
 		while (!fx.isEmpty() && time - fx.get(0).tick() > 90) fx.remove(0);
 		switch (phase) {
+			case PH_CHALLENGE -> {
+				// 亡霊の登場：2〜3 秒は何も進まない（ツッコミしろ）
+				if (phaseT >= CHALLENGE_T || (phaseT >= CHALLENGE_HOLD && In.has(p, In.OK))) setPhase(opened ? PH_INTRO : PH_BOXES);
+			}
 			case PH_BOXES -> {
 				if (phaseT >= BOXES_T || In.has(p, In.SPECIAL)) {
 					setPhase(PH_PACKS);
@@ -155,7 +159,7 @@ public final class CardSim implements GameSim {
 			}
 			case PH_PACKS -> tickPacks(p);
 			case PH_DECK -> {
-				if (phaseT > 20 && (In.has(p, In.OK) || In.has(p, In.SPECIAL)) || phaseT >= DECK_T) setPhase(PH_INTRO);
+				if (phaseT > DECK_HOLD && (In.has(p, In.OK) || In.has(p, In.SPECIAL)) || phaseT >= DECK_T) setPhase(PH_INTRO);
 			}
 			case PH_INTRO -> {
 				if (phaseT >= INTRO_T) {
@@ -232,7 +236,7 @@ public final class CardSim implements GameSim {
 			if (turnT == 200) say("のこり 10 秒！");
 			if (turnT <= 0) {
 				addFx(FX_TIMEOUT, 0, -1, 0, -1);
-				say("時間切れ！ ターン終了");
+				say("時間切れ！ ターンエンド");
 				doEndTurn();
 				return;
 			}
@@ -244,6 +248,7 @@ public final class CardSim implements GameSim {
 			}
 			int[] a = e.aiChoose(1, aiLevel, aiRng);
 			if (a[0] == 0) {
+				say("館の亡霊：ターンエンド");
 				doEndTurn();
 				return;
 			}
@@ -289,9 +294,14 @@ public final class CardSim implements GameSim {
 			addFx(FX_PLAY, side, a[1], a[2], id);
 			pendingAt = time + delay;
 			lock = delay + 4;
-			if (side == 1) say(d.kind() == CardEngine.TRAP ? "相手はカードを1枚伏せた" : "相手は「" + cardName(id) + "」を使った！");
+			String who = side == 1 ? "館の亡霊：" : "";
+			if (d.kind() == CardEngine.TRAP) say(who + "カードを1枚伏せる！");
+			else if (d.kind() == CardEngine.MON) say(who + "「" + cardName(id) + "」を召喚！");
+			else say(who + "魔法カード「" + cardName(id) + "」発動！");
 		} else {
-			addFx(FX_LUNGE, side, a[1], a[2], e.sides[side].field[a[1]].def);
+			int def = e.sides[side].field[a[1]].def;
+			addFx(FX_LUNGE, side, a[1], a[2], def);
+			say((side == 1 ? "館の亡霊：" : "") + (a[2] < 0 ? "「" + cardName(def) + "」でダイレクトアタック！" : "「" + cardName(def) + "」で攻撃！"));
 			pendingAt = time + 8;
 			lock = 18;
 		}
@@ -303,13 +313,16 @@ public final class CardSim implements GameSim {
 			switch (v.kind()) {
 				case CardEngine.EV_TRAP_FIRE -> {
 					lock = Math.max(lock, 34);
-					say((v.side() == 0 ? "罠発動！「" : "相手の罠！「") + cardName(v.def()) + "」");
+					lock = Math.max(lock, 40);
+					say("罠カード発動！「" + cardName(v.def()) + "」");
 				}
 				case CardEngine.EV_DEATH -> lock = Math.max(lock, 16);
-				case CardEngine.EV_TURN -> lock = Math.max(lock, 44);
+				case CardEngine.EV_CAST -> lock = Math.max(lock, 26);
+				case CardEngine.EV_SUMMON -> lock = Math.max(lock, 18);
+				case CardEngine.EV_TURN -> lock = Math.max(lock, 56);
 				case CardEngine.EV_NEGATE -> lock = Math.max(lock, 20);
 				case CardEngine.EV_BURN -> say("手札がいっぱい！「" + cardName(v.def()) + "」が燃えた");
-				case CardEngine.EV_FATIGUE -> say((v.side() == 0 ? "山札が空！ " : "相手の山札が空！ ") + v.amount() + " ダメージ");
+				case CardEngine.EV_FATIGUE -> say((v.side() == 0 ? "山札が空！ " : "相手の山札が空！ ") + v.amount() * CardEngine.DISP + " ダメージ");
 				default -> {}
 			}
 		}
@@ -319,7 +332,7 @@ public final class CardSim implements GameSim {
 	// ---------------- 代表者の操作 ----------------
 	private void playerInput(int p) {
 		if (In.has(p, In.SPECIAL)) {
-			say("ターン終了");
+			say("ターンエンド！");
 			doEndTurn();
 			return;
 		}
@@ -391,7 +404,7 @@ public final class CardSim implements GameSim {
 				addFx(FX_DENY, 0, slot, 1, m.def);
 				if (m.attacked) say("このターンはもう攻撃した");
 				else if (m.atk <= 0) say("攻撃力が 0 では攻撃できない");
-				else say("出したターンは攻撃できない");
+				else say("召喚したターンは攻撃できない");
 				return;
 			}
 			targets.clear();
@@ -403,7 +416,7 @@ public final class CardSim implements GameSim {
 			tgtIdx = 0;
 			// 守護がいるときは守護から
 			targeting = true;
-			say(e.sides[1].hasGuard() ? "守護のモンスターしか狙えない！" : "攻撃する相手を選ぶ");
+			say(e.sides[1].hasGuard() ? "守備表示の守護モンスターしか狙えない！" : "攻撃する相手を選ぶ");
 		}
 	}
 
