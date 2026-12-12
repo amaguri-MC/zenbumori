@@ -14,7 +14,7 @@ P 11 minecraft:stripped_dark_oak_log
 P 12 minecraft:red_terracotta
 P 13 minecraft:red_carpet
 P 14 minecraft:black_carpet
-P 15 minecraft:chain[axis=y]
+P 15 minecraft:iron_chain[axis=y]
 P 16 minecraft:soul_lantern[hanging=true]
 P 17 minecraft:white_concrete
 P 18 minecraft:black_concrete
