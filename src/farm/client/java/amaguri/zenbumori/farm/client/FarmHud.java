@@ -20,6 +20,8 @@ final class FarmHud {
 	private static long startMs = 0;
 	private static final List<long[]> POPS = new ArrayList<>();
 	private static long goldenAt = -100000;
+	private static int day = 1;
+	private static long frac0 = 0, recvMs = 0;
 
 	private FarmHud() {}
 
@@ -29,6 +31,11 @@ final class FarmHud {
 			int g = Integer.parseInt(p[0]);
 			goal = Integer.parseInt(p[1]);
 			phase = Integer.parseInt(p[2]);
+			if (p.length >= 5) {
+				day = Integer.parseInt(p[3]);
+				frac0 = Long.parseLong(p[4]);
+				recvMs = System.currentTimeMillis();
+			}
 			if (g != gold) bumpAt = System.currentTimeMillis();
 			if (g < gold) shownGold = g;
 			gold = g;
@@ -68,11 +75,11 @@ final class FarmHud {
 		g.fill(x + 2, y + 2, x + pw - 2, y + ph - 2, 0xFFFFF1CF);
 		g.fill(x + 2, y + 2, x + pw - 2, y + 4, 0xFFE9D3A0);
 		// 日付と時計（見た目だけ。実時間 1 秒 = ゲーム内 1 分）
-		long minutes = startMs == 0 ? 0 : (now - startMs) / 1000;
-		int day = 1 + (int) (minutes / (24 * 60 - 360));
-		int tod = (int) ((360 + minutes) % (24 * 60));
+		long ticks = frac0 + (recvMs == 0 ? 0 : (now - recvMs) / 50);
+		int dayNow = day + (int) (ticks / 2400);
+		int tod = (int) ((360 + (ticks % 2400) * 1440 / 2400) % 1440);
 		String[] wd = {"月", "火", "水", "木", "金", "土", "日"};
-		String date = "春 " + (1 + (day - 1) % 28) + "日 (" + wd[(day - 1) % 7] + ")";
+		String date = "春 " + (1 + (dayNow - 1) % 28) + "日 (" + wd[(dayNow - 1) % 7] + ")";
 		String time = String.format("%s %d:%02d", tod < 720 ? "AM" : "PM", (tod / 60) % 12 == 0 ? 12 : (tod / 60) % 12, tod % 60);
 		Art.Tex icons = Art.get("farm/hud_icons");
 		if (icons != null) Draw.region(g, icons, x + 6, y + 6, 14, 14, tod < 1080 ? 16 : 32, 0, 16, 16);
