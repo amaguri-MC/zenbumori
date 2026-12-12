@@ -241,6 +241,8 @@ public final class FpsGame {
 			p.removeEffect(MobEffects.SLOWNESS);
 			p.removeEffect(MobEffects.INVISIBILITY);
 			p.removeEffect(MobEffects.SPEED);
+			var sneak = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SNEAKING_SPEED);
+			if (sneak != null) sneak.setBaseValue(0.3);
 			Director.effect(p, "fps.reset", "");
 		}
 		Director.objective(s, "");
@@ -599,6 +601,9 @@ public final class FpsGame {
 		if (p.getY() < groundY - 15) Stage.tp(p, "arena.spawn");
 		if (ps.downUntil > 0 && now >= ps.downUntil) revive(p, ps, now);
 
+		// しゃがみ中も遅くならない（バニラのしゃがみは 0.3 倍。ここでは 1.0 倍）
+		var sneakAttr = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SNEAKING_SPEED);
+		if (sneakAttr != null && sneakAttr.getBaseValue() != 1.0) sneakAttr.setBaseValue(1.0);
 		// せんこうモード：しゃがみ + 自分の色の上
 		byte under = FpsPaint.under(p.getX(), p.getY(), p.getZ());
 		boolean squid = step == Step.FIGHT && !ps.down(now) && p.isShiftKeyDown() && under == FpsPaint.PINK;

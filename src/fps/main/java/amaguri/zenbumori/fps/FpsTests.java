@@ -42,10 +42,10 @@ public class FpsTests {
 
 	@GameTest
 	public void bossHpScalesWithPlayers(GameTestHelper h) {
-		check(FpsMath.bossMaxHp(1) == 800, "n=1");
-		check(FpsMath.bossMaxHp(2) == 1200, "n=2");
-		check(FpsMath.bossMaxHp(3) == 1600, "n=3");
-		check(FpsMath.bossMaxHp(0) == 800, "n=0 is treated as 1");
+		check(FpsMath.bossMaxHp(1) == 267, "n=1");
+		check(FpsMath.bossMaxHp(2) == 401, "n=2");
+		check(FpsMath.bossMaxHp(3) == 534, "n=3");
+		check(FpsMath.bossMaxHp(0) == 267, "n=0 is treated as 1");
 		h.succeed();
 	}
 

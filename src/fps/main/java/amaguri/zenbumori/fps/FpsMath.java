@@ -16,7 +16,7 @@ public final class FpsMath {
 	public static final int FIRE_INTERVAL = 4;
 	/** 肩越しカメラの横ずらし（ブロック）。カメラ（クライアント）と弾の出る位置（サーバー）で同じ値を使う。 */
 	public static final double SHOULDER = 0.7;
-	public static final int BASE_BOSS_HP = 800;
+	public static final int BASE_BOSS_HP = 267; // 2026-12-13 ユーザー指示で 800 の 3 分の 1
 	/** インクタンク。 */
 	public static final double TANK_MAX = 100.0;
 	public static final double INK_COST = 2.0;

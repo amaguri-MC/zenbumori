@@ -16,7 +16,7 @@ public final class FarmRules {
 	/** 基本の目標額（G）。約 6〜8 分で届く想定（見積もりは返答参照）。 */
 	public static final int BASE_GOAL = 10000;
 	/** 黄金スイカのボーナス（G）。 */
-	public static final int GOLD_BONUS = 300;
+	public static final int GOLD_BONUS = 3000;
 
 	/** 育ち切るまでの段階数（0〜3）。 */
 	public static final int MAX_AGE = 3;
