@@ -36,6 +36,12 @@ public final class RaceHud {
 	static long itemPopMs = 0;
 	static int prevRoll = 0;
 	static long flashMs = 0;
+	/** 遊び方を閉じて送った。 */
+	static boolean readySent = false;
+	// 初めての時だけ出すヒント
+	static final java.util.Set<String> shownHints = new java.util.HashSet<>();
+	static String hintText = null;
+	static long hintMs = 0;
 
 	static final int[] KART_COLORS = {0xDE2834, 0x1E62E2, 0x24B054, 0xFAC81E, 0xFA7A18, 0x8C40DC, 0xF060AA, 0x18BED2, 0xFF3048};
 
@@ -60,6 +66,7 @@ public final class RaceHud {
 			try {
 				switch (k) {
 					case "st" -> {
+						if ("intro".equals(v) && !"intro".equals(st)) readySent = false;
 						st = v;
 						if ("count".equals(v)) KartControl.cutReset();
 					}
@@ -87,8 +94,13 @@ public final class RaceHud {
 		hudAtMs = System.currentTimeMillis();
 		if (item != lastItem) {
 			lastItem = item;
-			if (item != 0) itemPopMs = System.currentTimeMillis();
+			if (item != 0) {
+				itemPopMs = System.currentTimeMillis();
+				hint("item", "アイテムを取った！ 右クリックで使おう（キノコ＝ダッシュ／バナナ＝後ろに置く／トゲボール＝前に投げる）");
+			}
 		}
+		if ("race".equals(st) && time > 60) hint("drift", "カーブでは Space を押しっぱなしでドリフト！ 火花が 青→橙→紫 になったら離すとミニターボ");
+		if ("race".equals(st) && time > 600) hint("box", "コースの「？」の箱を取るとアイテムがもらえる");
 		if (prevRoll > 0 && roll == 0 && item != 0) Sfx.play(SoundEvents.NOTE_BLOCK_BIT, 1.5f);
 		else if (roll > 0) Sfx.play(SoundEvents.NOTE_BLOCK_HAT, 1.2f + (roll % 8) * 0.05f);
 		prevRoll = roll;
@@ -124,6 +136,14 @@ public final class RaceHud {
 		else Sfx.play(SoundEvents.NOTE_BLOCK_BASEDRUM, 0.5f);
 	}
 
+	/** 初めての時だけ短いヒント（同じものは 2 回出さない）。 */
+	static void hint(String id, String text) {
+		if (!shownHints.add(id)) return;
+		hintText = text;
+		hintMs = System.currentTimeMillis();
+		Sfx.play(SoundEvents.NOTE_BLOCK_PLING, 1.8f);
+	}
+
 	// ---------- 描画 ----------
 
 	static void draw(GuiGraphicsExtractor g) {
@@ -137,8 +157,29 @@ public final class RaceHud {
 			drawCut(g, font, w, h, now);
 			return;
 		}
+		if ("intro".equals(st)) {
+			drawHowTo(g, font, w, h, now);
+			return;
+		}
 		drawLapTime(g, font, w);
 		drawRank(g, font, w);
+		// 今の目的（常に 1 行）
+		String goal = "目的：チビより先に " + RaceMath.LAPS + " 周してゴール！";
+		int gw = font.width(goal);
+		g.fill(w / 2 - gw / 2 - 6, 38, w / 2 + gw / 2 + 6, 50, 0x99000000);
+		g.text(font, goal, w / 2 - gw / 2, 40, 0xFFFFE08A, false);
+		if (hintText != null) {
+			long age = now - hintMs;
+			if (age > 5500) hintText = null;
+			else {
+				int a = age > 5000 ? (int) (255 * (5500 - age) / 500f) : 255;
+				int tw = font.width(hintText);
+				int y = 56;
+				g.fill(w / 2 - tw / 2 - 8, y - 3, w / 2 + tw / 2 + 8, y + 11, (Math.min(a, 0xCC) << 24) | 0x10305A);
+				g.fill(w / 2 - tw / 2 - 8, y - 3, w / 2 - tw / 2 - 6, y + 11, (a << 24) | 0x5AE0FF);
+				g.text(font, hintText, w / 2 - tw / 2, y, (a << 24) | 0xFFFFFF, false);
+			}
+		}
 		drawItem(g, font, now);
 		drawMinimap(g, w, h);
 		drawSpeed(g, font, h);
@@ -291,6 +332,44 @@ public final class RaceHud {
 			int col = lv == 1 ? 0xFF3FA9FF : lv == 2 ? 0xFFFF8A1E : 0xFFC24BFF;
 			Draw.text(g, font, name, x + 100, y + 8, col, 1.1f);
 		}
+	}
+
+	/** 遊び方（初回は全文で Space を押すまで。やり直しは 1 行だけ）。 */
+	private static void drawHowTo(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
+		if (tries > 0) {
+			centeredBand(g, font, w, h / 2 - 20, "もう一度！ ドリフトのミニターボとアイテムでチビを抜け！", 0xFFFFFFFF, 1.5f);
+			return;
+		}
+		String[] lines = {
+			"§e目的§r：逃げる チビ より先に " + RaceMath.LAPS + " 周してゴールしよう！",
+			"§bW§r アクセル　§bS§r ブレーキ・バック　§bA / D§r ハンドル",
+			"§bSpace§r 押しっぱなしでドリフト → 火花が 青→橙→紫 で離すとミニターボ",
+			"§b？の箱§r を取るとアイテム：キノコ（ダッシュ）・バナナ（後ろに置く）・トゲボール（前に投げる）",
+			"§b右クリック§r でアイテムを使う　当たるとスピンするので注意",
+			"§a勝ち§r：だれか 1 人でもチビより先にゴール　§c負け§r：チビが先にゴール → もう一度",
+			"§dコツ§r：カーブはドリフト、直線はミニターボとキノコでチビを抜け！",
+		};
+		int pw = 0;
+		for (String l : lines) pw = Math.max(pw, font.width(l));
+		pw += 40;
+		int ph = 44 + lines.length * 14 + 24;
+		g.fill(0, 0, w, h, 0x66000000);
+		// 画面に収まるように縮める
+		float sc = Math.min(1f, Math.min((w - 16) / (float) (pw + 4), (h - 16) / (float) (ph + 4)));
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(w / 2f, h / 2f);
+		pose.scale(sc, sc);
+		pose.translate(-w / 2f, -h / 2f);
+		int x0 = w / 2 - pw / 2, y0 = h / 2 - ph / 2;
+		g.fill(x0 - 2, y0 - 2, x0 + pw + 2, y0 + ph + 2, 0xFFFFC83C);
+		for (int i = 0; i < ph; i++) g.fill(x0, y0 + i, x0 + pw, y0 + i + 1, lerpColor(0xF0202A48, 0xF00C1020, i / (float) ph));
+		outlined(g, font, "遊び方", w / 2f, y0 + 10, 2f, 0xFFFFD23C, 0xFF141020);
+		for (int i = 0; i < lines.length; i++) g.text(font, lines[i], x0 + 20, y0 + 40 + i * 14, 0xFFE8ECF6, false);
+		String foot = readySent ? "ほかの人を待っています…" : "Space で はじめる";
+		int a = readySent ? 0xFFB0B8C8 : ((now / 400) % 2 == 0 ? 0xFFFFFFFF : 0xFFFFD23C);
+		Draw.centered(g, font, foot, w / 2f, y0 + ph - 18, a, 1.2f);
+		pose.popMatrix();
 	}
 
 	/** 演出中：映画の黒帯・白い光・FINISH の残り。 */

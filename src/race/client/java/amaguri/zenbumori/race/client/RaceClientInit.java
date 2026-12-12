@@ -49,13 +49,17 @@ public final class RaceClientInit {
 			RaceHud.flashMs = System.currentTimeMillis();
 		});
 		ClientEffects.register("race.shake", a -> KartControl.shakeUntilMs = System.currentTimeMillis() + 600);
-		ClientEffects.register("race.spin", a -> KartControl.pendingSpin = parse(a, 30));
+		ClientEffects.register("race.spin", a -> {
+			KartControl.pendingSpin = parse(a, 30);
+			RaceHud.hint("spin", "スピン！ バナナやトゲボールに当たるとクルクル回って遅くなる");
+		});
 		ClientEffects.register("race.boost", a -> {
 			KartControl.pendingBoost = parse(a, 40);
 			Sfx.play(SoundEvents.FIREWORK_ROCKET_LAUNCH, 0.7f);
 		});
 		ClientEffects.register("race.chibi_hit", a -> Sfx.play(SoundEvents.NOTE_BLOCK_PLING, 2.0f));
 		ClientEffects.register("race.respawn", a -> {
+			RaceHud.hint("respawn", "コースアウト！ コースの上に戻したよ（近道はできない）");
 			String[] p = a.split(",");
 			if (p.length == 4) {
 				try {

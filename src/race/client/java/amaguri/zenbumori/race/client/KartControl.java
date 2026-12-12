@@ -111,6 +111,16 @@ public final class KartControl {
 
 	/** tick の始め：右クリックをアイテムに使う（バニラより先に消費する）。 */
 	static void startTick(Minecraft mc) {
+		// 遊び方：Space（または右クリック）で閉じる
+		if ("intro".equals(RaceHud.st) && RaceHud.tries == 0 && !RaceHud.readySent && mc.gui.screen() == null && mc.player != null) {
+			boolean press = mc.options.keyJump.isDown();
+			while (mc.options.keyUse.consumeClick()) press = true;
+			if (press) {
+				RaceHud.readySent = true;
+				Sfx.play(SoundEvents.UI_BUTTON_CLICK, 1.0f);
+				ClientPlayNetworking.send(new RaceCtlPayload(RaceCtlPayload.READY, 0));
+			}
+		}
 		if (myKart() == null) return;
 		boolean used = false;
 		while (mc.options.keyUse.consumeClick()) used = true;

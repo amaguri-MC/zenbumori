@@ -32,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
  * 誰か 1 人でもチビより先にゴールしたら勝ち（→ FIGHT）。チビが先なら 5 秒後にやり直し（負けるたびチビが遅くなる）。
  */
 public final class RaceLogic implements ChapterLogic {
-	enum Phase { NONE, COUNT, RACE, WIN, LOSE }
+	enum Phase { NONE, INTRO, COUNT, RACE, WIN, LOSE }
 
 	static final class Racer {
 		final UUID id; // null = チビ
@@ -60,6 +60,8 @@ public final class RaceLogic implements ChapterLogic {
 	private final Random rng = new Random();
 	private int tries;
 	private int nextSlot;
+	/** 遊び方を読んで Space を押した人。 */
+	private final java.util.Set<UUID> ready = new java.util.HashSet<>();
 	private long chibiBananaAt;
 
 	private static RaceLogic instance;
@@ -150,10 +152,11 @@ public final class RaceLogic implements ChapterLogic {
 			lv.addFreshEntity(box);
 			objs.add(box);
 		}
-		phase = Phase.COUNT;
+		// まず遊び方（初回は全文・Space で閉じる。やり直しは 1 行だけ）
+		phase = Phase.INTRO;
 		phaseStart = now();
+		ready.clear();
 		chibiBananaAt = now() + 400;
-		Director.telop(s, "RACE", "逃げるチビをカートで追いかけろ！（3周）", 0xFFD23C, 60);
 	}
 
 	private KartEntity spawnKart(ServerLevel lv, Vec3 pos, float yaw, int color) {
@@ -198,6 +201,16 @@ public final class RaceLogic implements ChapterLogic {
 		ensureRacers(s, lv, tr);
 
 		switch (phase) {
+			case INTRO -> {
+				boolean all = true;
+				for (ServerPlayer p : Director.party(s)) if (!ready.contains(p.getUUID())) all = false;
+				// 全員が Space を押したら（やり直しは 3 秒で。放置対策に 90 秒で進む）
+				if ((tries == 0 && all && t >= 20) || (tries > 0 && t >= 60) || t >= 1800) {
+					phase = Phase.COUNT;
+					phaseStart = now();
+					Director.telop(s, "RACE", "逃げるチビをカートで追いかけろ！（3周）", 0xFFD23C, 60);
+				}
+			}
 			case COUNT -> {
 				if (t == T_THREE) Director.effect(s, "race.count", "3");
 				if (t == T_THREE + 20) Director.effect(s, "race.count", "2");
@@ -445,6 +458,11 @@ public final class RaceLogic implements ChapterLogic {
 
 	// ---------- アイテム ----------
 
+	/** 遊び方を閉じた（RaceCtlPayload.READY）。 */
+	void ready(ServerPlayer p) {
+		ready.add(p.getUUID());
+	}
+
 	/** クライアントの右クリック（RaceCtlPayload.USE）。 */
 	void useItem(ServerPlayer p) {
 		if (phase != Phase.RACE) return;
@@ -653,13 +671,14 @@ public final class RaceLogic implements ChapterLogic {
 			mm.append(String.format("%.1f:%.1f:%d", r.kart.getX(), r.kart.getZ(), r.color));
 		}
 		String st = switch (phase) {
+			case INTRO -> "intro";
 			case COUNT -> "count";
 			case RACE -> "race";
 			case WIN -> "win";
 			case LOSE -> "lose";
 			default -> "none";
 		};
-		long time = phase == Phase.COUNT ? 0 : (phase == Phase.RACE ? now() - raceStart : Math.max(0, phaseStart - raceStart));
+		long time = phase == Phase.COUNT || phase == Phase.INTRO ? 0 : (phase == Phase.RACE ? now() - raceStart : Math.max(0, phaseStart - raceStart));
 		for (Racer r : racers.values()) {
 			ServerPlayer p = s.getPlayerList().getPlayer(r.id);
 			if (p == null) continue;

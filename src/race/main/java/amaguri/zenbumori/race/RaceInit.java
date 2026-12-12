@@ -36,7 +36,9 @@ public final class RaceInit {
 			ctx.server().execute(() -> {
 				RaceLogic logic = RaceLogic.get();
 				if (logic == null) return;
-				if (p.action() == RaceCtlPayload.USE) {
+				if (p.action() == RaceCtlPayload.READY) {
+					logic.ready(player);
+				} else if (p.action() == RaceCtlPayload.USE) {
 					logic.useItem(player);
 				} else if (p.action() == RaceCtlPayload.VISUAL && player.getVehicle() instanceof KartEntity k
 					&& k.getControllingPassenger() == player) {
