@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:block/cross",
+ "textures": {
+  "cross": "zenbumori:block/farm_crop_turnip_3"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "wet=false": {
+   "model": "zenbumori:block/farm_soil_dry"
+  },
+  "wet=true": {
+   "model": "zenbumori:block/farm_soil_wet"
+  }
+ }
+}

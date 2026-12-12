@@ -1,0 +1,100 @@
+{
+ "variants": {
+  "kind=turnip,age=0,wet=false": {
+   "model": "zenbumori:block/farm_crop_turnip_0"
+  },
+  "kind=turnip,age=0,wet=true": {
+   "model": "zenbumori:block/farm_crop_turnip_0"
+  },
+  "kind=turnip,age=1,wet=false": {
+   "model": "zenbumori:block/farm_crop_turnip_1"
+  },
+  "kind=turnip,age=1,wet=true": {
+   "model": "zenbumori:block/farm_crop_turnip_1"
+  },
+  "kind=turnip,age=2,wet=false": {
+   "model": "zenbumori:block/farm_crop_turnip_2"
+  },
+  "kind=turnip,age=2,wet=true": {
+   "model": "zenbumori:block/farm_crop_turnip_2"
+  },
+  "kind=turnip,age=3,wet=false": {
+   "model": "zenbumori:block/farm_crop_turnip_3"
+  },
+  "kind=turnip,age=3,wet=true": {
+   "model": "zenbumori:block/farm_crop_turnip_3"
+  },
+  "kind=tomato,age=0,wet=false": {
+   "model": "zenbumori:block/farm_crop_tomato_0"
+  },
+  "kind=tomato,age=0,wet=true": {
+   "model": "zenbumori:block/farm_crop_tomato_0"
+  },
+  "kind=tomato,age=1,wet=false": {
+   "model": "zenbumori:block/farm_crop_tomato_1"
+  },
+  "kind=tomato,age=1,wet=true": {
+   "model": "zenbumori:block/farm_crop_tomato_1"
+  },
+  "kind=tomato,age=2,wet=false": {
+   "model": "zenbumori:block/farm_crop_tomato_2"
+  },
+  "kind=tomato,age=2,wet=true": {
+   "model": "zenbumori:block/farm_crop_tomato_2"
+  },
+  "kind=tomato,age=3,wet=false": {
+   "model": "zenbumori:block/farm_crop_tomato_3"
+  },
+  "kind=tomato,age=3,wet=true": {
+   "model": "zenbumori:block/farm_crop_tomato_3"
+  },
+  "kind=eggplant,age=0,wet=false": {
+   "model": "zenbumori:block/farm_crop_eggplant_0"
+  },
+  "kind=eggplant,age=0,wet=true": {
+   "model": "zenbumori:block/farm_crop_eggplant_0"
+  },
+  "kind=eggplant,age=1,wet=false": {
+   "model": "zenbumori:block/farm_crop_eggplant_1"
+  },
+  "kind=eggplant,age=1,wet=true": {
+   "model": "zenbumori:block/farm_crop_eggplant_1"
+  },
+  "kind=eggplant,age=2,wet=false": {
+   "model": "zenbumori:block/farm_crop_eggplant_2"
+  },
+  "kind=eggplant,age=2,wet=true": {
+   "model": "zenbumori:block/farm_crop_eggplant_2"
+  },
+  "kind=eggplant,age=3,wet=false": {
+   "model": "zenbumori:block/farm_crop_eggplant_3"
+  },
+  "kind=eggplant,age=3,wet=true": {
+   "model": "zenbumori:block/farm_crop_eggplant_3"
+  },
+  "kind=melon,age=0,wet=false": {
+   "model": "zenbumori:block/farm_crop_melon_0"
+  },
+  "kind=melon,age=0,wet=true": {
+   "model": "zenbumori:block/farm_crop_melon_0"
+  },
+  "kind=melon,age=1,wet=false": {
+   "model": "zenbumori:block/farm_crop_melon_1"
+  },
+  "kind=melon,age=1,wet=true": {
+   "model": "zenbumori:block/farm_crop_melon_1"
+  },
+  "kind=melon,age=2,wet=false": {
+   "model": "zenbumori:block/farm_crop_melon_2"
+  },
+  "kind=melon,age=2,wet=true": {
+   "model": "zenbumori:block/farm_crop_melon_2"
+  },
+  "kind=melon,age=3,wet=false": {
+   "model": "zenbumori:block/farm_crop_melon_3"
+  },
+  "kind=melon,age=3,wet=true": {
+   "model": "zenbumori:block/farm_crop_melon_3"
+  }
+ }
+}
