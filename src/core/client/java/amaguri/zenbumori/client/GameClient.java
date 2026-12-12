@@ -181,8 +181,27 @@ public final class GameClient {
 		return false;
 	}
 
+	/** tick と tick の間に押してすぐ離したキーも落とさない（20Hz の読み取りの取りこぼし対策）。 */
+	private static int latched = 0;
+
+	static void latch(int key) {
+		int b = switch (key) {
+			case InputConstants.KEY_W, InputConstants.KEY_UP -> In.UP;
+			case InputConstants.KEY_S, InputConstants.KEY_DOWN -> In.DOWN;
+			case InputConstants.KEY_A, InputConstants.KEY_LEFT -> In.LEFT;
+			case InputConstants.KEY_D, InputConstants.KEY_RIGHT -> In.RIGHT;
+			case InputConstants.KEY_Z, InputConstants.KEY_SPACE, InputConstants.KEY_RETURN -> In.OK;
+			case InputConstants.KEY_X, InputConstants.KEY_BACKSPACE -> In.BACK;
+			case InputConstants.KEY_C, InputConstants.KEY_LSHIFT -> In.SUB;
+			case InputConstants.KEY_V, InputConstants.KEY_F -> In.SPECIAL;
+			default -> 0;
+		};
+		latched |= b;
+	}
+
 	static int readKeys(Window w) {
-		int in = 0;
+		int in = latched;
+		latched = 0;
 		if (down(w, InputConstants.KEY_W, InputConstants.KEY_UP)) in |= In.UP;
 		if (down(w, InputConstants.KEY_S, InputConstants.KEY_DOWN)) in |= In.DOWN;
 		if (down(w, InputConstants.KEY_A, InputConstants.KEY_LEFT)) in |= In.LEFT;

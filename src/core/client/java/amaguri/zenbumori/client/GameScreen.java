@@ -51,6 +51,7 @@ public class GameScreen extends Screen {
 			mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("/", false));
 			return true;
 		}
+		GameClient.latch(e.key());
 		return super.keyPressed(e);
 	}
 
