@@ -746,11 +746,6 @@ public final class FpsGame {
 	// ---------- FIGHT ----------
 
 	private static void tickFight(MinecraftServer s, List<ServerPlayer> players, long now) {
-		if (now - stepStart == 20) { // DEMO-TEMP
-			FpsPaint.splat(level, new Vec3(center.x - 3, groundY - 0.3, center.z + 18), 7, FpsPaint.PINK);
-			FpsPaint.splat(level, new Vec3(center.x + 8, groundY - 0.3, center.z + 14), 4.5, FpsPaint.PURPLE);
-			FpsPaint.splat(level, new Vec3(center.x + 2, groundY - 0.3, center.z + 26), 3, FpsPaint.PINK);
-		}
 		ActorEntity b = bossEntity();
 		if (b == null) {
 			if (bossMax == 0 || bossHp <= 0) return;
