@@ -1,5 +1,7 @@
 package amaguri.zenbumori.horror.client;
 
+import amaguri.zenbumori.ActorEntity;
+import amaguri.zenbumori.Actors;
 import amaguri.zenbumori.client.ClientEffects;
 import amaguri.zenbumori.client.ClientState;
 import amaguri.zenbumori.client.Draw;
@@ -19,6 +21,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 
 /**
  * 担当: horror（クライアント）。入口（シグネチャは変えない）。
@@ -81,6 +85,7 @@ public final class HorrorClientInit {
 		});
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("zenbumori", "horror_scare"), (g, delta) -> {
 			if (horror()) drawScare(g);
+			else if (scareActor != null) removeScareActor();
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> tick());
 	}
@@ -184,6 +189,50 @@ public final class HorrorClientInit {
 		Draw.text(g, font, "SP", w - font.width("SP") * 1.0f - 8, 34, 0xCCE8EEE8, 1.0f);
 	}
 
+
+	// ---------------------------------------------------------------- 3D のジャンプスケア（クライアント専用の実体）
+
+	private static ActorEntity scareActor = null;
+
+	private static void updateScareActor(long age) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || mc.player == null) return;
+		if (scareActor == null) {
+			ActorEntity a = Actors.ACTOR.create(mc.level, EntitySpawnReason.COMMAND);
+			if (a == null) return;
+			a.setId(-900000 - (int) (System.nanoTime() & 0xFFFF));
+			a.setSkin("heroine_ghost");
+			a.setActorPose(ActorEntity.POSE_ARMS_UP);
+			a.setNoGravity(true);
+			a.setSilent(true);
+			mc.level.addEntity(a);
+			scareActor = a;
+		}
+		var p = mc.player;
+		double t = Math.min(1.0, age / 600.0);
+		double dist = 2.5 - 2.1 * t * t; // 0.6 秒で目の前（0.4）まで突進
+		double yaw = Math.toRadians(p.getYRot());
+		double dx = -Math.sin(yaw), dz = Math.cos(yaw);
+		var eye = p.getEyePosition();
+		double sh = age > 600 ? 0.03 : 0.0;
+		Random r = new Random(age / 25);
+		float face = p.getYRot() + 180f + (float) Math.sin(age / 35.0) * 22f;
+		scareActor.snapTo(eye.x + dx * dist + (r.nextDouble() - 0.5) * sh, eye.y - 1.62 + Math.sin(age / 50.0) * 0.05, eye.z + dz * dist + (r.nextDouble() - 0.5) * sh, face, 0f);
+		scareActor.setYHeadRot(face + (float) Math.sin(age / 28.0) * 25f);
+		scareActor.setYBodyRot(face);
+		// 視点を揺らす
+		p.setYRot(p.getYRot() + (float) (r.nextDouble() - 0.5) * 2.4f);
+		p.setXRot(p.getXRot() + (float) (r.nextDouble() - 0.5) * 1.6f);
+	}
+
+	private static void removeScareActor() {
+		if (scareActor != null) {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.level != null) mc.level.removeEntity(scareActor.getId(), Entity.RemovalReason.DISCARDED);
+			scareActor = null;
+		}
+	}
+
 	// ---------------------------------------------------------------- ジャンプスケア・暗転
 
 	private static void drawScare(GuiGraphicsExtractor g) {
@@ -191,30 +240,23 @@ public final class HorrorClientInit {
 		long now = System.currentTimeMillis();
 		if (scareStart >= 0) {
 			long age = now - scareStart;
-			if (age > 1000) {
+			if (age > 1200) {
 				scareStart = -1;
+				removeScareActor();
 			} else {
-				boolean flip = (age / 70) % 2 == 0;
-				g.fill(0, 0, w, h, flip ? 0xFF000000 : 0xFF300000);
-				double e = Math.min(1.0, age / 1000.0);
-				double size = h * (0.80 + 0.45 * e * e);
+				updateScareActor(age);
 				Random rr = new Random(age / 30);
-				int fs = (int) size;
-				int ox = (int) (w / 2.0 - fs / 2.0 + (rr.nextInt(15) - 7) * (1 + e * 2));
-				int oy = (int) (h / 2.0 - fs / 2.0 + (rr.nextInt(15) - 7) * (1 + e * 2));
-				// スキンの顔を画面いっぱいに拡大
-				SkinPortrait.face(g, "heroine_ghost", ox, oy, fs);
-				// 赤い目（図形の四角）
-				int ey0 = oy + fs * 4 / 8, ey1 = oy + fs * 5 / 8;
-				g.fill(ox + fs * 1 / 8, ey0, ox + fs * 3 / 8, ey1, 0xFFE02020);
-				g.fill(ox + fs * 5 / 8, ey0, ox + fs * 7 / 8, ey1, 0xFFE02020);
-				// ノイズ
+				double e = Math.min(1.0, age / 1200.0);
+				int ra = (int) (0x30 + 0x30 * Math.abs(Math.sin(age / 60.0)));
+				g.fill(0, 0, w, h, (ra << 24) | 0xC00000);
 				for (int i = 0; i < 160; i++) {
 					int nx = rr.nextInt(w), ny = rr.nextInt(h), nw = 2 + rr.nextInt(40), nh = 1 + rr.nextInt(3);
 					g.fill(nx, ny, nx + nw, ny + nh, rr.nextBoolean() ? 0x60FFFFFF : 0x80000000);
 				}
 				if (age < 130) g.fill(0, 0, w, h, 0xB0FFFFFF);
 				for (int y = 0; y < h; y += 3) g.fill(0, y, w, y + 1, 0x30000000);
+				// 終盤は暗くなる
+				if (e > 0.8) g.fill(0, 0, w, h, ((int) ((e - 0.8) / 0.2 * 200) << 24));
 			}
 		}
 		if (blackStart >= 0) {
