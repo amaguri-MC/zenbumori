@@ -79,7 +79,7 @@ public final class BattleView implements GameView {
 
 	private void drawField(GuiGraphicsExtractor g, Font font, float t, float partial) {
 		Art.Tex bg = Art.get("battle/bg_field");
-		if (bg != null) V.img(g, bg, 0, 0, V.W, 190, 0xFFFFFFFF);
+		if (bg != null) V.cover(g, bg, 0, 0, V.W, 190, 0xFFFFFFFF);
 		else {
 			g.fillGradient(0, 0, V.W, 110, 0xFF78B4FF, 0xFFC4E4FF);
 			g.fillGradient(0, 110, V.W, 190, 0xFF6EBE5A, 0xFF3C8A3C);

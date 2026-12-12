@@ -41,6 +41,14 @@ final class V {
 		g.blit(RenderPipelines.GUI_TEXTURED, t.id(), x, y, 0F, 0F, w, h, t.w(), t.h(), t.w(), t.h(), tint);
 	}
 
+	/** 背景用：縦横比を保って (x,y,w,h) を埋める（はみ出しは中央で切る。画像そのものは変えない）。 */
+	static void cover(GuiGraphicsExtractor g, Art.Tex t, int x, int y, int w, int h, int tint) {
+		if (t == null) return;
+		float s = Math.max((float) w / t.w(), (float) h / t.h());
+		int rw = Math.min(t.w(), Math.round(w / s)), rh = Math.min(t.h(), Math.round(h / s));
+		part(g, t, x, y, w, h, (t.w() - rw) / 2, (t.h() - rh) / 2, rw, rh, tint);
+	}
+
 	/** 画像の一部。 */
 	static void part(GuiGraphicsExtractor g, Art.Tex t, int x, int y, int w, int h, int u, int v, int rw, int rh, int tint) {
 		if (t == null) return;

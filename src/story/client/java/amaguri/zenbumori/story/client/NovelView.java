@@ -87,7 +87,7 @@ public final class NovelView implements GameView {
 		Art.Tex t = Art.get("novel/" + name);
 		if (t != null) {
 			// 揺れで端が見えないよう少し大きく
-			V.img(g, t, -8, -6, V.W + 16, V.H + 12, V.argb(a, 0xFFFFFF));
+			V.cover(g, t, -8, -6, V.W + 16, V.H + 12, V.argb(a, 0xFFFFFF));
 		} else {
 			// 画像が無い間：場面ごとの色の上下グラデーションだけ
 			int[] c = bgColors(name);

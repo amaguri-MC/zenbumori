@@ -340,7 +340,9 @@ public final class CardView implements GameView {
 	private void table(GuiGraphicsExtractor g) {
 		Art.Tex b = Art.get("card/bg_table");
 		if (b != null) {
-			sprite(g, b, 0, 0, VW, VH, 0, 0, b.w(), b.h(), 0xFFFFFFFF);
+			float sc = Math.max((float) VW / b.w(), (float) VH / b.h());
+			int rw = Math.min(b.w(), Math.round(VW / sc)), rh = Math.min(b.h(), Math.round(VH / sc));
+			sprite(g, b, 0, 0, VW, VH, (b.w() - rw) / 2, (b.h() - rh) / 2, rw, rh, 0xFFFFFFFF);
 			return;
 		}
 		g.fillGradient(0, 0, VW, VH / 2, 0xFF0A070E, 0xFF1A1224);

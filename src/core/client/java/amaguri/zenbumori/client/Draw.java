@@ -78,4 +78,14 @@ public final class Draw {
 		g.blit(RenderPipelines.GUI_TEXTURED, t.id(), 0, 0, (float) u, (float) v, w, h, rw, rh, t.w(), t.h());
 		pose.popMatrix();
 	}
+
+	/** 背景用：縦横比を保ったまま画面 (x,y,w,h) を埋める（はみ出す分は中央で切って見せる。画像そのものは変えない）。 */
+	public static void cover(GuiGraphicsExtractor g, Art.Tex t, int x, int y, int w, int h) {
+		if (t == null) return;
+		float sw = (float) w / t.w(), sh = (float) h / t.h();
+		float s = Math.max(sw, sh);
+		int rw = Math.min(t.w(), Math.round(w / s)), rh = Math.min(t.h(), Math.round(h / s));
+		int u = (t.w() - rw) / 2, v = (t.h() - rh) / 2;
+		g.blit(RenderPipelines.GUI_TEXTURED, t.id(), x, y, (float) u, (float) v, w, h, rw, rh, t.w(), t.h());
+	}
 }

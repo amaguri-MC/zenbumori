@@ -80,7 +80,7 @@ public final class CourtView implements GameView {
 
 		// 背景は画面いっぱい
 		Art.Tex bg = Art.get("novel/bg_court");
-		if (bg != null) Draw.image(g, bg, 0, 0, w, h);
+		if (bg != null) Draw.cover(g, bg, 0, 0, w, h);
 		else fallbackBg(g, w, h);
 
 		float amp = sim.shake > 0 ? Math.min(7f, sim.shake / 2.2f) : 0f;

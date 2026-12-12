@@ -118,6 +118,10 @@ public final class ShmupSim implements GameSim {
 		l.add("探偵　シャロン");
 		l.add("助手　ワトソン");
 		l.add("友情出演　チビ");
+		l.add("背景素材");
+		l.add("七三ゆきのアトリエ");
+		l.add("背景素材屋さんみにくる");
+		l.add("みんちりえ");
 		l.add("あそんでくれて");
 		l.add("ありがとう！");
 		return l;
