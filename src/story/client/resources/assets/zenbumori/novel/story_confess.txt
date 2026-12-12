@@ -1,0 +1,65 @@
+# CONFESS: 恋愛ノベル風の告白シーン。どの選択肢でも断ったことになる。
+@bg none
+@wait 10
+@bg bg_sunset
+@sfx minecraft:block.note_block.chime 1.0
+-: 夕焼けに染まる丘の上。
+-: 風にゆれる草の音だけが、ふたりの間を通りすぎていく。
+@show center heroine_normal
+{NAME}: ……来てくれたのね。
+{NAME}: ここ、覚えてる？ 卵から生まれたわたしが、はじめて見た夕焼けの場所。
+{NAME}: ごはんを作ってくれて、いっしょに遊んでくれて、おふろまで入れてくれて……。
+@show center heroine_shy
+{NAME}: ……ずっと、言いたかったことがあるの
+-: 夕日が{NAME}の横顔を赤く照らしている。
+@sfx minecraft:entity.experience_orb.pickup 0.8
+@wait 20
+@show center heroine_smile
+@sfx minecraft:block.note_block.bell 1.2
+{NAME}: わたし、あなたのことが好き！
+-: {NAME}は、まっすぐにこちらを見つめている。
+-: ……答えを、返さなければならない。
+@choice 娘みたいなものだし…|年齢差が…|タイプじゃないので…
+@if choice=0
+@show center heroine_normal
+{NAME}: ……娘？
+{NAME}: そう……。あなたにとって、わたしは「娘みたいなもの」なのね。
+@show center heroine_cry
+{NAME}: 育てたのは確かにあなただけど……わたしだって、ひとりの女性なのに！
+@endif
+@if choice=1
+@show center heroine_normal
+{NAME}: ……年齢差？
+@show center heroine_cry
+{NAME}: わたし、生まれて八分しかたってないのよ！ そんなの、ほとんど誤差じゃない！
+{NAME}: ……でも、そうね。あなたが気にするなら、それは本当なのよね。
+@endif
+@if choice=2
+@show center heroine_normal
+{NAME}: ……タイプじゃ、ない？
+@show center heroine_cry
+{NAME}: ごはんも、おふろも、全部あなた好みにしてくれたじゃない！
+{NAME}: それなのに……それなのに「タイプじゃないので」なの……？
+@endif
+@sfx minecraft:entity.villager.no 0.8
+@wait 30
+-: 長い沈黙のあと、{NAME}はゆっくりと顔を上げた。
+@show center heroine_normal
+{NAME}: ……そう。
+@wait 20
+@show center heroine_angry
+@sfx minecraft:entity.ender_dragon.growl 1.4
+{NAME}: それなら力尽くで振り向かせてやるわー！
+@shake
+@flash
+@sfx minecraft:block.glass.break 0.7
+@wait 6
+@shake
+@sfx minecraft:entity.generic.explode 1.2
+-: 夕焼けの空に、ぴしり、と亀裂が走った。
+@flash
+@shake
+@sfx minecraft:block.glass.break 0.5
+@wait 14
+@flash
+@end

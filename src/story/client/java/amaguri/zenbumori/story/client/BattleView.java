@@ -1,0 +1,346 @@
+package amaguri.zenbumori.story.client;
+
+import amaguri.zenbumori.client.Art;
+import amaguri.zenbumori.client.game.GameView;
+import java.util.List;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+/** バトル画面（携帯モンスター RPG 風）。上に相手、下に自分、下段にメッセージ窓と 2×2 コマンド。仮想 480×270。 */
+public final class BattleView implements GameView {
+	// レイアウト（tools/make_art.py と同じ値）
+	static final int ENEMY_X = 300, ENEMY_Y = 2, ENEMY_S = 2;
+	static final int PLAYER_X = 44, PLAYER_Y = 50, PLAYER_S = 3;
+	private static final int INK = 0xFF2C3446;
+	private static final int INK_SUB = 0xFF6A7488;
+	private static final int CREAM = 0xFFF8F4E4;
+	private static final String[] MOVE_DESC = {
+		"ふつうに ダメージ", "つよい！ でも あたりにくい", "あいての こうげきが さがる", "HPが かいふく。つぎは おやすみ"};
+
+	private final BattleSim sim;
+	private int lastShown;
+
+	public BattleView(BattleSim sim) {
+		this.sim = sim;
+	}
+
+	@Override
+	public void afterTick() {
+		for (String s : sim.drainSfx()) {
+			int i = s.lastIndexOf('|');
+			V.sfx(s.substring(0, i), Float.parseFloat(s.substring(i + 1)));
+		}
+		if (sim.phase() == BattleSim.PH_EVENTS && sim.shown() != lastShown) {
+			if (sim.shown() % 2 == 0) V.sfx("minecraft:block.note_block.hat", 1.5f, 0.2f);
+		}
+		lastShown = sim.shown();
+		if (sim.phase() == BattleSim.PH_INTRO && sim.phaseTicks() == 2) V.sfx("minecraft:entity.enderman.teleport", 1.6f, 0.5f);
+	}
+
+	@Override
+	public void render(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
+		V.begin(g, w, h);
+		float t = sim.tickCount() + partial;
+		int ph = sim.phase();
+		if (ph == BattleSim.PH_JIGEN && sim.phaseTicks() >= 12) {
+			drawShatter(g, t);
+		} else {
+			float sx = 0, sy = 0;
+			if (sim.shake() > 0) {
+				sx = (float) Math.sin(t * 3.1) * 3f;
+				sy = (float) Math.cos(t * 2.3) * 2f;
+			}
+			if (ph == BattleSim.PH_JIGEN) {
+				float k = 1f - sim.phaseTicks() / 12f;
+				sx += (float) Math.sin(t * 5.0) * 6f * k + 2f;
+				sy += (float) Math.cos(t * 4.0) * 4f * k;
+			}
+			var pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(sx, sy);
+			drawField(g, font, t, partial);
+			pose.popMatrix();
+			if (ph != BattleSim.PH_JIGEN) drawUi(g, font, t, partial);
+			if (ph == BattleSim.PH_JIGEN) {
+				float f = sim.phaseTicks() < 4 ? 1f : Math.max(0f, 1f - (sim.phaseTicks() - 4) / 8f);
+				if (f > 0) g.fill(0, 0, V.W, V.H, V.argb(f, 0xFFFFFF));
+			}
+		}
+		if (sim.flash() > 0 && ph != BattleSim.PH_JIGEN) g.fill(0, 0, V.W, V.H, V.argb(sim.flash() / 10f * 0.6f, 0xFFFFFF));
+		// 登場の暗転フェード
+		if (ph == BattleSim.PH_INTRO && sim.phaseTicks() < 12) g.fill(0, 0, V.W, V.H, V.argb(1f - sim.phaseTicks() / 12f, 0x000000));
+		if (ph == BattleSim.PH_END && !sim.result().equals("jigen")) g.fill(0, 0, V.W, V.H, 0xFF000000);
+		V.end(g);
+	}
+
+	// ---------- 場 ----------
+
+	private void drawField(GuiGraphicsExtractor g, Font font, float t, float partial) {
+		Art.Tex bg = Art.get("story/battle_bg");
+		if (bg != null) V.img(g, bg, 0, 0, V.W, 190, 0xFFFFFFFF);
+		else g.fillGradient(0, 0, V.W, 190, 0xFF78B4FF, 0xFF78C86E);
+		boolean intro = sim.phase() == BattleSim.PH_INTRO;
+		float k = intro ? Math.min(1f, sim.phaseTicks() / 34f) : 1f;
+		float ease = 1f - (1f - k) * (1f - k) * (1f - k);
+		// 相手
+		int ex = ENEMY_X + Math.round((1f - ease) * 260f);
+		int ey = ENEMY_Y + Math.round((float) Math.sin(t * 0.09f) * 1.2f) * 2;
+		boolean blink = sim.enemyHitTicks() > 0 && (sim.enemyHitTicks() / 2) % 2 == 0;
+		if (sim.enemyHitTicks() > 0) ex += (sim.enemyHitTicks() % 2 == 0) ? 3 : -3;
+		if (!blink) sprite(g, font, "story/battle_heroine", ex, ey, 64, ENEMY_S, 0xFFFFFFFF, "{NAME}");
+		// 自分
+		int px = PLAYER_X - Math.round((1f - ease) * 220f);
+		int py = PLAYER_Y;
+		float a = 1f;
+		if (sim.playerFaint() > 0) {
+			py += Math.min(40, sim.playerFaint()) * 2;
+			a = 1f - Math.min(1f, sim.playerFaint() / 36f);
+		}
+		if (sim.playerHitTicks() > 0) px += (sim.playerHitTicks() % 2 == 0) ? 4 : -4;
+		boolean pblink = sim.playerHitTicks() > 0 && (sim.playerHitTicks() / 3) % 2 == 1;
+		if (a > 0 && !pblink) sprite(g, font, "story/battle_you_back", px, py, 48, PLAYER_S, V.argb(a, 0xFFFFFF), "あなた");
+		// 被弾の火花
+		if (sim.enemyHitTicks() > 8) spark(g, ex + 64, ey + 56, sim.enemyHitTicks());
+		if (sim.playerHitTicks() > 8) spark(g, px + 72, py + 80, sim.playerHitTicks());
+		// 相手情報・自分情報
+		if (!intro || sim.phaseTicks() > 30) {
+			drawEnemyBox(g, font, partial);
+			drawPlayerBox(g, font, partial);
+		}
+	}
+
+	private void sprite(GuiGraphicsExtractor g, Font font, String path, int x, int y, int size, int scale, int tint, String label) {
+		Art.Tex t = Art.get(path);
+		int s = size * scale;
+		if (t != null) V.img(g, t, x, y, s, s, tint);
+		else {
+			g.fill(x + 10, y + 10, x + s - 10, y + s, 0x66FFFFFF);
+			g.outline(x + 10, y + 10, s - 20, s - 10, 0xCCFFFFFF);
+			V.textC(g, font, label, x + s / 2, y + s / 2, 0xFFFFFFFF);
+		}
+	}
+
+	private void spark(GuiGraphicsExtractor g, int cx, int cy, int ticks) {
+		int r = (18 - ticks) * 3 + 4;
+		int c = 0xFFFFF0A0;
+		g.fill(cx - 1, cy - r, cx + 1, cy - r / 2, c);
+		g.fill(cx - 1, cy + r / 2, cx + 1, cy + r, c);
+		g.fill(cx - r, cy - 1, cx - r / 2, cy + 1, c);
+		g.fill(cx + r / 2, cy - 1, cx + r, cy + 1, c);
+		g.fill(cx - r / 2, cy - r / 2, cx - r / 2 + 3, cy - r / 2 + 3, c);
+		g.fill(cx + r / 2 - 3, cy - r / 2, cx + r / 2, cy - r / 2 + 3, c);
+		g.fill(cx - r / 2, cy + r / 2 - 3, cx - r / 2 + 3, cy + r / 2, c);
+		g.fill(cx + r / 2 - 3, cy + r / 2 - 3, cx + r / 2, cy + r / 2, c);
+	}
+
+	private void infoBox(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		g.fill(x, y, x + w, y + h, 0xFF3A4258);
+		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFFE8D8A8);
+		g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0xFF3A4258);
+		g.fill(x + 3, y + 3, x + w - 3, y + h - 3, CREAM);
+		g.fill(x + 3, y + h - 6, x + w - 3, y + h - 3, 0xFFE8E0C4);
+	}
+
+	private void drawEnemyBox(GuiGraphicsExtractor g, Font font, float partial) {
+		int x = 18, y = 8, w = 206, h = 42;
+		infoBox(g, x, y, w, h);
+		V.textS(g, font, sim.enemyName(), x + 12, y + 6, INK, 1.3f);
+		V.textRS(g, font, "Lv" + BattleSim.ENEMY_LV, x + w - 12, y + 7, INK, 1.2f);
+		float ratio = sim.dispEnemy(partial) / BattleSim.ENEMY_MAX;
+		hpBar(g, font, x + 12, y + 26, w - 28, ratio, true);
+	}
+
+	private void drawPlayerBox(GuiGraphicsExtractor g, Font font, float partial) {
+		int x = 262, y = 134, w = 206, h = 54;
+		infoBox(g, x, y, w, h);
+		V.textS(g, font, "あなた", x + 14, y + 7, INK, 1.3f);
+		V.textRS(g, font, "Lv" + BattleSim.PLAYER_LV, x + w - 12, y + 8, INK, 1.2f);
+		float hp = sim.dispPlayer(partial);
+		hpBar(g, font, x + 14, y + 25, w - 30, hp / BattleSim.PLAYER_MAX, false);
+		V.textRS(g, font, Math.round(hp) + " / " + BattleSim.PLAYER_MAX, x + w - 14, y + 33, INK, 1.0f);
+		// けいけんちバー（飾り）
+		g.fill(x + 14, y + 47, x + w - 14, y + 49, 0xFF8A94AA);
+		g.fill(x + 14, y + 47, x + 14 + (w - 28) * 2 / 5, y + 49, 0xFF58A8F0);
+	}
+
+	private void hpBar(GuiGraphicsExtractor g, Font font, int x, int y, int w, float ratio, boolean mark) {
+		ratio = Math.max(0f, Math.min(1f, ratio));
+		V.textS(g, font, "HP", x, y - 1, 0xFFD06030, 0.9f);
+		int bx = x + 18, bw = w - 18;
+		g.fill(bx - 2, y, bx + bw + 2, y + 10, 0xFF3A4258);
+		g.fill(bx - 1, y + 1, bx + bw + 1, y + 9, 0xFFF8F8F8);
+		g.fill(bx, y + 2, bx + bw, y + 8, 0xFF586070);
+		int fill = Math.round(bw * ratio);
+		int c1, c2;
+		if (ratio > 0.5f) {
+			c1 = 0xFF78F078;
+			c2 = 0xFF28B038;
+		} else if (ratio > 0.2f) {
+			c1 = 0xFFFFF070;
+			c2 = 0xFFE0B010;
+		} else {
+			c1 = 0xFFFF7868;
+			c2 = 0xFFD02820;
+		}
+		if (fill > 0) {
+			g.fill(bx, y + 2, bx + fill, y + 5, c1);
+			g.fill(bx, y + 5, bx + fill, y + 8, c2);
+		}
+		if (mark) g.fill(bx + bw / 5, y + 2, bx + bw / 5 + 1, y + 8, 0x66FFFFFF);
+	}
+
+	// ---------- 下段（メッセージ・コマンド） ----------
+
+	private void win(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		g.fill(x, y, x + w, y + h, 0xFF2A3048);
+		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFFB8C0D8);
+		g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0xFF2A3048);
+		g.fill(x + 3, y + 3, x + w - 3, y + h - 3, 0xFFFFFFFF);
+		g.fill(x + 3, y + h - 7, x + w - 3, y + h - 3, 0xFFEEF0F8);
+	}
+
+	private void drawUi(GuiGraphicsExtractor g, Font font, float t, float partial) {
+		int ph = sim.phase();
+		if (ph == BattleSim.PH_INTRO) {
+			win(g, 4, 194, 472, 72);
+			return;
+		}
+		if (ph == BattleSim.PH_EVENTS || ph == BattleSim.PH_END) {
+			win(g, 4, 194, 472, 72);
+			drawMessage(g, font, t, 22, 210, 436);
+			return;
+		}
+		if (ph == BattleSim.PH_MENU) {
+			win(g, 4, 194, 252, 72);
+			V.textS(g, font, "あなたは\nどうする？", 24, 208, INK, 1.5f);
+			win(g, 258, 194, 218, 72);
+			String[] c = BattleSim.CMDS;
+			for (int i = 0; i < 4; i++) {
+				int cx = 296 + (i % 2) * 90;
+				int cy = 208 + (i / 2) * 26;
+				boolean sel = i == sim.cmdCursor();
+				V.textS(g, font, c[i], cx, cy, INK, 1.4f);
+				if (sel) V.arrowRight(g, cx - 14 + (int) Math.round(Math.sin(t * 0.4) * 1.5), cy + 1, 5, 0xFFD03030);
+			}
+			return;
+		}
+		if (ph == BattleSim.PH_MOVES) {
+			win(g, 4, 194, 296, 72);
+			for (int i = 0; i < 4; i++) {
+				int cx = 34 + (i % 2) * 130;
+				int cy = 208 + (i / 2) * 26;
+				boolean sel = i == sim.moveCursor();
+				int col = sim.pp(i) == 0 ? 0xFFA0A8B8 : INK;
+				V.textS(g, font, BattleSim.MOVES[i], cx, cy, col, 1.25f);
+				if (sel) V.arrowRight(g, cx - 14 + (int) Math.round(Math.sin(t * 0.4) * 1.5), cy + 1, 5, 0xFFD03030);
+			}
+			win(g, 304, 194, 172, 72);
+			int m = sim.moveCursor();
+			V.textS(g, font, "PP", 320, 207, INK_SUB, 1.0f);
+			int pp = sim.pp(m);
+			V.textRS(g, font, pp + " / " + BattleSim.PP_MAX[m], 460, 205, pp <= 2 ? 0xFFD03030 : INK, 1.4f);
+			V.textS(g, font, "タイプ/" + BattleSim.MOVE_TYPE[m], 320, 226, INK, 1.1f);
+			String s = sim.hint().isEmpty() ? MOVE_DESC[m] : sim.hint();
+			V.textS(g, font, s, 320, 244, sim.hint().isEmpty() ? INK_SUB : 0xFFD03030, 0.9f);
+			return;
+		}
+		if (ph == BattleSim.PH_ITEMS) {
+			win(g, 4, 194, 252, 72);
+			V.textS(g, font, "どうぐを えらんでね", 24, 214, INK, 1.4f);
+			win(g, 258, 96, 218, 94);
+			String[] items = {"おにぎり  ×" + sim.onigiri(), "ラブレター  ×" + sim.letter(), "もどる"};
+			for (int i = 0; i < 3; i++) {
+				int cy = 108 + i * 24;
+				V.textS(g, font, items[i], 292, cy, INK, 1.4f);
+				if (i == sim.itemCursor()) V.arrowRight(g, 276 + (int) Math.round(Math.sin(t * 0.4) * 1.5), cy + 1, 5, 0xFFD03030);
+			}
+			win(g, 258, 194, 218, 72);
+			String d = switch (sim.itemCursor()) {
+				case 0 -> "HPを 35 かいふくする";
+				case 1 -> "わたすと きっと おこられる";
+				default -> "メニューに もどる";
+			};
+			V.textS(g, font, sim.hint().isEmpty() ? d : sim.hint(), 276, 220, sim.hint().isEmpty() ? INK : 0xFFD03030, 1.2f);
+		}
+	}
+
+	private void drawMessage(GuiGraphicsExtractor g, Font font, float t, int x, int y, int maxW) {
+		String m = sim.message();
+		float sc = 1.5f;
+		List<String> lines = NovelView.wrapText(font, m, (int) (maxW / sc));
+		int left = sim.shown();
+		int ty = y;
+		for (String ln : lines) {
+			int n = ln.codePointCount(0, ln.length());
+			int take = Math.min(n, left);
+			if (take > 0) V.textS(g, font, ln.substring(0, ln.offsetByCodePoints(0, take)), x, ty, INK, sc);
+			left -= n;
+			ty += 22;
+			if (left <= 0) break;
+		}
+		if (sim.messageFull() && ((int) (t / 8)) % 2 == 0 && sim.phase() == BattleSim.PH_EVENTS) V.arrowDown(g, 450, 246 + (int) Math.round(Math.sin(t * 0.3) * 1.5), 5, 0xFFD03030);
+	}
+
+	// ---------- ジゲンシンカ：四角いピクセルに崩れて手前に飛び散る ----------
+
+	private void drawShatter(GuiGraphicsExtractor g, float t) {
+		float lt = (sim.phaseTicks() - 12) + (t - (float) Math.floor(t));
+		g.fill(0, 0, V.W, V.H, V.argb(1f, 0x000000));
+		// 奥の暗い虚空（だんだん紫に）
+		float v = Math.min(1f, lt / 36f);
+		g.fillGradient(0, 0, V.W, V.H, V.argb(1f, mix(0x000000, 0x1A0A38, v)), V.argb(1f, mix(0x000000, 0x40104A, v)));
+		Art.Tex scene = Art.get("story/battle_scene");
+		int cols = 20, rows = 12, ts = 24;
+		for (int ry = 0; ry < rows; ry++) {
+			for (int cx = 0; cx < cols; cx++) {
+				float tx = cx * ts + ts / 2f, ty = ry * ts + ts / 2f;
+				float dx = tx - V.W / 2f, dy = ty - V.H * 0.42f;
+				float dist = (float) Math.sqrt(dx * dx + dy * dy);
+				float r1 = hash(cx, ry, 1), r2 = hash(cx, ry, 2), r3 = hash(cx, ry, 3);
+				float delay = dist / 300f * 12f + r1 * 14f;
+				float u = (lt - delay) / (46f - delay * 0.4f);
+				u = Math.max(0f, Math.min(1f, u));
+				float e = u * u;
+				float ang = (float) Math.atan2(dy, dx) + (r2 - 0.5f) * 0.9f;
+				float spd = 120f + r3 * 300f;
+				// 崩れる前はその場で小刻みに震える
+				float jx = 0, jy = 0;
+				if (u == 0f && lt >= delay - 6) {
+					jx = (r2 - 0.5f) * 3f;
+					jy = (r3 - 0.5f) * 3f;
+				}
+				float ox = tx + jx + (float) Math.cos(ang) * spd * e * 2.2f;
+				float oy = ty + jy + (float) Math.sin(ang) * spd * e * 2.2f + e * 40f;
+				float sc = 1f + e * (2.5f + r1 * 4f);
+				float alpha = 1f - Math.max(0f, (u - 0.55f) / 0.45f);
+				if (alpha <= 0.01f) continue;
+				int sh = Math.min(ts, V.H - ry * ts);
+				var pose = g.pose();
+				pose.pushMatrix();
+				pose.translate(ox, oy);
+				pose.rotate((r2 - 0.5f) * 3.2f * e);
+				pose.scale(sc, sc);
+				int tint = V.argb(alpha, 0xFFFFFF);
+				if (scene != null) V.part(g, scene, -ts / 2, -ts / 2, ts, sh, cx * ts, ry * ts, ts, sh, tint);
+				else g.fill(-ts / 2, -ts / 2, ts / 2, ts / 2 - (ts - sh), V.argb(alpha, mix(0x78B4FF, 0xF8A0C0, r1)));
+				pose.popMatrix();
+			}
+		}
+		// 最後にまっくら（FPS へ）
+		if (lt > 40f) g.fill(0, 0, V.W, V.H, V.argb((lt - 40f) / 8f, 0x000000));
+	}
+
+	private static int mix(int a, int b, float t) {
+		int r = (int) (((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+		int g = (int) (((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+		int bl = (int) ((a & 255) + ((b & 255) - (a & 255)) * t);
+		return (r << 16) | (g << 8) | bl;
+	}
+
+	private static float hash(int x, int y, int k) {
+		int h = x * 374761393 + y * 668265263 + k * 2147483;
+		h = (h ^ (h >>> 13)) * 1274126177;
+		h ^= h >>> 16;
+		return (h & 0xFFFF) / 65535f;
+	}
+}
