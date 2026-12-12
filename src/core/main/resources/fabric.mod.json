@@ -26,6 +26,7 @@
 			"amaguri.zenbumori.horror.HorrorTests",
 			"amaguri.zenbumori.ikusei.IkuseiTests",
 			"amaguri.zenbumori.mystery.MysteryTests",
+			"amaguri.zenbumori.race.RaceTests",
 			"amaguri.zenbumori.story.StoryTests"
 		]
 	},
@@ -36,6 +37,10 @@
 		},
 		{
 			"config": "zenbumori.core.client.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "zenbumori.race.client.mixins.json",
 			"environment": "client"
 		}
 	],
