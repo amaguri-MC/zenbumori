@@ -150,6 +150,8 @@ public final class GameClient {
 		if (a == null || mc.player == null) return;
 		if (mc.gui.screen() == null) mc.gui.setScreen(new GameScreen());
 		if (isRep()) {
+			// ポーズ中（シングルのポーズメニュー）は進めない
+			if (mc.isPaused()) return;
 			if (a.sim.finished()) {
 				if (!a.resultSent) {
 					a.resultSent = true;
