@@ -16,6 +16,6 @@ public abstract class FpsCameraMixin {
 
 	@Inject(method = "alignWithEntity", at = @At("RETURN"))
 	private void zenbumori$shoulder(float partialTicks, CallbackInfo ci) {
-		if (FpsClientInit.shoulderActive()) this.move(0.0f, 0.0f, -(float) amaguri.zenbumori.fps.FpsMath.SHOULDER);
+		if (FpsClientInit.shoulderActive()) this.move(0.0f, 0.0f, (float) amaguri.zenbumori.fps.FpsMath.SHOULDER);
 	}
 }
