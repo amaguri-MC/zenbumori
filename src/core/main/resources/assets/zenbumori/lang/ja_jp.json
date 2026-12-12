@@ -1,3 +1,5 @@
 {
-	"item.zenbumori.fps_love_blaster": "ラブブラスター"
+	"item.zenbumori.fps_love_blaster": "ラブブラスター",
+	"entity.zenbumori.race_kart": "カート",
+	"entity.zenbumori.race_object": "コースの物"
 }

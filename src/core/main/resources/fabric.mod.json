@@ -18,6 +18,7 @@
 		],
 		"fabric-gametest": [
 			"amaguri.zenbumori.CoreTests",
+			"amaguri.zenbumori.chameleon.ChameleonTests",
 			"amaguri.zenbumori.farm.FarmTests",
 			"amaguri.zenbumori.fight.FightTests",
 			"amaguri.zenbumori.fps.FpsTests",
@@ -28,6 +29,10 @@
 		]
 	},
 	"mixins": [
+		{
+			"config": "zenbumori.chameleon.client.mixins.json",
+			"environment": "client"
+		},
 		{
 			"config": "zenbumori.core.client.mixins.json",
 			"environment": "client"
