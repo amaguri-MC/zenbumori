@@ -121,7 +121,11 @@ public final class MysteryLogic implements ChapterLogic {
 			syncHud(s);
 			Director.objective(s, objectiveText(s));
 			Director.telop(s, "推理パート", "証拠を集めて、聞き込みをしよう", 0xFFC83C, 70);
-			say(s, "さあ、調べましょう。台の上の物を右クリックして、証拠を集めるのです。", 200);
+			for (ServerPlayer p : Director.party(s)) {
+				p.sendSystemMessage(Component.literal("【調べかた】台の上の物・人物・倒れている人を右クリックで調べる。証拠は右上の「証拠ファイル」に入る。"));
+				p.sendSystemMessage(Component.literal("【法廷】◀▶:証言をめくる　X:ゆさぶる　C/Z長押し:証拠ファイルを開いてつきつける。最後は後ろの分身を右クリックで指名。"));
+			}
+			say(s, "調べましょう。", 80);
 		});
 	}
 
@@ -427,7 +431,7 @@ public final class MysteryLogic implements ChapterLogic {
 		Director.effect(s, "mystery.evidence", n + "\t" + title + "\t" + text);
 		syncHud(s);
 		int c = Evidence.count(mask);
-		say(s, Evidence.found(n), 120);
+		
 		lastHint = Director.chapterTicks();
 		Director.objective(s, objectiveText(s));
 		if (c >= Evidence.COUNT) Director.telop(s, "証拠 7/7", "証拠はそろった！", 0x8CF08C, 60);
@@ -501,20 +505,10 @@ public final class MysteryLogic implements ChapterLogic {
 		int talk = Integer.bitCount(Director.flag(s, FLAG_TALK) & 7);
 		if (ev >= Evidence.COUNT && talk >= 3) return "すべて調べがつきました。法廷を開きましょう！";
 		if (ev >= Evidence.COUNT) return "証拠はそろいました。聞き込みを終えるか、私に話しかけてくださいね。";
-		String[] hints = {
-			"台の上に置かれた物を右クリックして、証拠を集めましょう。",
-			"ノーリ、ガラン、ワトソン…みんなの話も聞いてみてください。",
-			"毒キノコ、小さな足あと、数字の扉の記録…ひっかかる点がありますね。",
-			"分身たちも、じっと見ていますよ。"
-		};
-		return hints[hintIdx++ % hints.length];
+		return "台の上の物や人物を右クリックで調べましょう。";
 	}
 
 	private static void tickInvestigate(MinecraftServer s, long now) {
-		if (now - lastHint >= 420) {
-			lastHint = now;
-			say(s, hintText(s), 160);
-		}
 		// 小物のきらめき
 		if (now % 15 == 0) {
 			ServerLevel lv = Stage.level(s);
