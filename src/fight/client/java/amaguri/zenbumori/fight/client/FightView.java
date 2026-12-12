@@ -362,15 +362,20 @@ public final class FightView implements GameView {
 		int cx = half, cy = 100;
 		switch (sim.phase) {
 			case FightSim.PH_INTRO -> {
-				if (sim.phaseT <= 45) {
+				int pt = sim.phaseT - sim.introOff;
+				if (pt <= 0) {
+					// 巨大チビの登場（3 秒の間）
+					g.fill(0, 0, vwi, 36, 0xCC000000);
+					g.fill(0, 234, vwi, 270, 0xCC000000);
+					outlined(g, font, "チビ", cx, 70, 3f, 0xFFFFFFFF, 0xFF402020);
+					if (sim.phaseT > 20) outlined(g, font, "巨大化！！", cx, 100, 6f * Math.min(1f, (sim.phaseT - 20) / 8f) + 1f, 0xFFFF4030, 0xFF300000);
+				} else if (pt <= 45) {
 					float sc = 5f - Math.min(2f, sim.phaseT * 0.5f) * 0.0f;
-					float e = Math.min(1f, sim.phaseT / 6f);
+					float e = Math.min(1f, pt / 6f);
 					String t = sim.round == 3 ? "FINAL ROUND" : "ROUND " + sim.round;
 					outlined(g, font, t, cx, cy - 6, 4f + (1 - e) * 4f, 0xFFFFFFFF, 0xFF402000);
-					if (sim.round == 1 && sim.tries > 0)
-						Draw.centered(g, font, "ちょっと よわくなった！ (" + sim.tries + "かい まけ)", cx, cy + 40, 0xFFA0F0A0, 1f);
 				} else {
-					float e = Math.min(1f, (sim.phaseT - 45) / 5f);
+					float e = Math.min(1f, (pt - 45) / 5f);
 					outlined(g, font, "FIGHT!", cx, cy - 12, 6f + (1 - e) * 6f, 0xFFFFD020, 0xFFC02000);
 				}
 			}
@@ -384,6 +389,7 @@ public final class FightView implements GameView {
 				}
 			}
 			case FightSim.PH_WIN -> {
+				if (sim.perfect) outlined(g, font, "PERFECT", cx, cy + 46, 4f, 0xFFFFF060, 0xFFB04000);
 				String t = sim.winner == 0 ? "WIN!" : "LOSE...";
 				outlined(g, font, sim.winner == 0 ? "YOU WIN" : "チビの勝ち", cx, cy, 5f, sim.winner == 0 ? 0xFFFFE060 : 0xFFC0C0E0, 0xFF301800);
 			}
@@ -399,9 +405,14 @@ public final class FightView implements GameView {
 				float pulse = 1f + 0.18f * (float) Math.max(0, 1 - (sim.phaseT % 20) / 8f);
 				outlined(g, font, "" + n, cx, 100, 14f * pulse, 0xFFFFFFFF, 0xFF203060);
 				Draw.centered(g, font, "Z / V: つづける", cx, 196, 0xFFFFE060, 1.6f);
-				Draw.centered(g, font, "やられるほど チビは よわくなる", cx, 218, 0xFFB0B0D0, 1f);
 			}
 			default -> {}
+		}
+		// ---- 必殺技の名前の叫び
+		if (sim.callT > 0 && sim.phase == FightSim.PH_FIGHT) {
+			String nm = sim.callId == 1 ? "ブンシンケン！" : "ブンシンアッパー！";
+			float px = Math.max(60, Math.min(vwi - 60, (float) (sim.p.x / 400 * vwi)));
+			outlined(g, font, nm, px, 52, 2.6f + sim.callT * 0.02f, 0xFFFFFFA0, 0xFFC02000);
 		}
 		// ---- 操作説明
 		if (sim.phase != FightSim.PH_CONTINUE) {
