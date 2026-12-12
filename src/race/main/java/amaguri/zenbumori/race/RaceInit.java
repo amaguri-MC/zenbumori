@@ -19,7 +19,7 @@ public final class RaceInit {
 
 	public static final EntityType<KartEntity> KART = register("race_kart",
 		EntityType.Builder.<KartEntity>of(KartEntity::new, MobCategory.MISC)
-			.sized(1.3F, 0.7F).clientTrackingRange(16).updateInterval(1).noSave().noLootTable());
+			.sized(1.3F, 0.7F).clientTrackingRange(16).updateInterval(1).noLootTable());
 	public static final EntityType<RaceObjEntity> OBJ = register("race_object",
 		EntityType.Builder.<RaceObjEntity>of(RaceObjEntity::new, MobCategory.MISC)
 			.sized(0.9F, 0.9F).clientTrackingRange(16).updateInterval(1).noSave().noLootTable());

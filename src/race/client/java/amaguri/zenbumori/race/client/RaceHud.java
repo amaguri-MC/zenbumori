@@ -134,7 +134,7 @@ public final class RaceHud {
 		drawMinimap(g, w, h);
 		drawSpeed(g, font, h);
 		// 操作説明
-		String help = "W アクセル　S ブレーキ/バック　A・D ハンドル　Space ドリフト（長押しでミニターボ）　右クリック アイテム";
+		String help = "W/S アクセル・ブレーキ　A/D ハンドル　Space ドリフト　右クリック アイテム";
 		int hw = font.width(help);
 		g.fill(w / 2 - hw / 2 - 6, h - 14, w / 2 + hw / 2 + 6, h - 2, 0x88000000);
 		g.text(font, help, w / 2 - hw / 2, h - 12, 0xFFD8DCE8, false);
