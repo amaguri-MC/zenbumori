@@ -10,7 +10,7 @@ import java.util.SplittableRandom;
 
 /**
  * スイカゲーム風「コロコロ・ハーベスト」の中身（純粋な Java・決定的・ソロ）。
- * 縦長の箱に上から作物を落とし、同じ作物が触れると 1 段上に合体する（11 段：ベリー→…→スイカ→黄金スイカ）。
+ * 縦長の箱に上から作物を落とし、同じ作物が触れると 1 段上に合体する（11 段：たね→…→カボチャ→黄金カブ）。
  * 黄金スイカができたら gold、あふれたら over。円の物理は 1 tick = 4 サブステップの固定刻み。
  * MC を import しない（javac 単体で動く）。座標は箱の内側の左上が (0,0)、y は下向きが正。
  */
@@ -23,7 +23,7 @@ public final class SuikaSim implements GameSim {
 	/** 持っている玉の高さ。 */
 	public static final double HOLD_Y = 30;
 	public static final double[] R = {7, 9, 11.5, 14.5, 17.5, 21, 25, 29, 33.5, 38, 43.5};
-	public static final String[] NAMES = {"ベリー", "ブドウ", "イチゴ", "ミカン", "レモン", "カブ", "トマト", "ナス", "カボチャ", "スイカ", "黄金スイカ"};
+	public static final String[] NAMES = {"たね", "エンドウ", "ラディッシュ", "タマネギ", "ジャガイモ", "ナス", "トマト", "キャベツ", "スイカ", "カボチャ", "黄金カブ"};
 	/** 合体してそのレベルになった時の得点。 */
 	public static final int[] SCORE = {0, 3, 6, 10, 15, 21, 28, 36, 45, 55, 100};
 

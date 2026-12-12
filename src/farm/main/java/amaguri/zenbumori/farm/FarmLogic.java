@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * FARM の進行。
- * 流れ：0 畑仕事（出荷額が目標 or 黄金スイカ）→ 1 鶏小屋で物音 → 2 卵が現れる → 右クリックで拾う
+ * 流れ：0 畑仕事（出荷額が目標に届く（黄金カブは +300G のボーナスだけ））→ 1 鶏小屋で物音 → 2 卵が現れる → 右クリックで拾う
  * → 3 ガランが現れてノベル farm_merchant → 4 孵卵器が置かれ「卵をふかさせてみよう！」→ 孵卵器に卵を置く → 5 IKUSEI へ。
  * 状態は Director の flag（farm.phase / farm.gold / farm.golden）に持つ。
  */
@@ -73,7 +73,7 @@ public final class FarmLogic implements ChapterLogic {
 
 	static void refreshObjective(MinecraftServer s) {
 		String o = switch (phase(s)) {
-			case PH_FARM -> "作物を出荷しよう！　" + gold(s) + " / " + goal(s) + " G　（選果台で黄金スイカを狙ってもOK）";
+			case PH_FARM -> goal(s) + "G まで出荷しよう　（今 " + gold(s) + "G）";
 			case PH_NOISE, PH_EGG -> "鶏小屋の卵を見に行こう";
 			case PH_INCUBATOR -> "卵をふかさせてみよう！";
 			default -> "";
@@ -184,7 +184,7 @@ public final class FarmLogic implements ChapterLogic {
 		// 一度だけ：選果台のヒント
 		if (Director.chapterTicks() == 1200) {
 			ActorEntity nori = nori(s);
-			if (nori != null) nori.say("選果台を使うと高く売れるぞ！ 黄金スイカを作ってみてくれ！", 160);
+			if (nori != null) nori.say("選果台を使うと高く売れるぞ！ 黄金カブを作ってみてくれ！", 160);
 			for (ServerPlayer p : Director.party(s)) p.sendOverlayMessage(Component.literal("ノーリ「選果台を使うと高く売れるぞ！」"));
 		}
 	}
@@ -234,9 +234,8 @@ public final class FarmLogic implements ChapterLogic {
 			if (Director.flag(s, "farm.golden") == 0) {
 				Director.setFlag(s, "farm.golden", 1);
 				addGold(s, FarmRules.GOLD_BONUS);
-				Director.telop(s, "黄金スイカ！", sp.getName().getString() + " が黄金スイカを作った！　" + FarmRules.plusText(FarmRules.GOLD_BONUS), 0xFFD23C, 90);
+				Director.telop(s, "黄金カブ！", sp.getName().getString() + " が黄金カブを作った！　" + FarmRules.plusText(FarmRules.GOLD_BONUS), 0xFFD23C, 90);
 				Director.effect(s, "farm.golden", "");
-				if (coopAt < 0) coopAt = Director.serverTicks() + 100;
 			}
 		} else {
 			int bonus = FarmRules.consolation(FarmRules.scoreOf(result));
@@ -374,7 +373,7 @@ public final class FarmLogic implements ChapterLogic {
 				case 1 -> "耕した土に種をまいて、じょうろで水をやってくれ。水をやると約40秒で育つぞ！";
 				case 2 -> "実った作物は右クリックで収穫！ 収穫したら、ここの出荷箱に入れてくれ。";
 				case 3 -> "カブは20G、トマトとナスは35G、スイカは80G。スイカが一番高いぞ！";
-				case 4 -> "選果台を使うと高く売れるぞ。作物を落として合体させて、黄金スイカを目指してくれ！";
+				case 4 -> "選果台を使うと高く売れるぞ。作物を落として合体させて、黄金カブを目指してくれ！";
 				default -> "目標まであと " + rest + "G！ みんなで力を合わせよう！";
 			};
 		}
