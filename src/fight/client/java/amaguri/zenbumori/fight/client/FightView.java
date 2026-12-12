@@ -101,6 +101,15 @@ public final class FightView implements GameView {
 
 	@Override
 	public void render(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
+		renderGame(g, font, w, h, partial);
+		if (sim.gate.open) {
+			amaguri.zenbumori.farm.client.HelpCard.render(g, font, w, h, amaguri.zenbumori.farm.client.HelpPages.of("fight", null), sim.gate.shortMode, sim.gate.t);
+		} else {
+			amaguri.zenbumori.farm.client.HelpCard.objective(g, font, w, h * 40 / 270, "もくてき：巨大チビを倒せ！　2ラウンド先取（あなた " + sim.wins[0] + " - " + sim.wins[1] + " チビ）");
+		}
+	}
+
+	private void renderGame(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
 		frame++;
 		resolveSkin();
 		// 画面ゆれ（強い攻撃のヒットストップ中）

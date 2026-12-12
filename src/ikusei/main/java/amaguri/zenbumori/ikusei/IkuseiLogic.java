@@ -31,10 +31,10 @@ public final class IkuseiLogic implements ChapterLogic {
 		gen++;
 		asked = null;
 		Stage.tpAll(s, "farm.watch");
-		Director.objective(s, "たまごを あたためよう");
+		Director.objective(s, "たまごを あたためよう（ひだり・みぎ を こうごに れんだ）");
 		phase = Phase.EGG;
 		int g = gen;
-		ScreenGames.start(s, "egg", Map.of(), r -> {
+		ScreenGames.start(s, "egg", Map.of("help", "1"), r -> {
 			if (g == gen) onEgg(s, r);
 		});
 	}
@@ -108,9 +108,9 @@ public final class IkuseiLogic implements ChapterLogic {
 		phase = Phase.GROW;
 		asked = null;
 		String name = Director.heroineName(s);
-		Director.objective(s, name + " を そだてよう");
+		Director.objective(s, name + " を そだてて、きずなを ふかめよう（ごはん・あそぶ・おふろ）");
 		int g = gen;
-		ScreenGames.start(s, "ikusei", Map.of("name", name), r -> {
+		ScreenGames.start(s, "ikusei", Map.of("name", name, "help", "1"), r -> {
 			if (g == gen) onGrown(s, r);
 		});
 	}

@@ -3,6 +3,7 @@ package amaguri.zenbumori.fight.client;
 import amaguri.zenbumori.client.game.GameArgs;
 import amaguri.zenbumori.client.game.GameSim;
 import amaguri.zenbumori.client.game.In;
+import amaguri.zenbumori.farm.client.HelpGate;
 import amaguri.zenbumori.fight.FightRules;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -136,6 +137,8 @@ public final class FightSim implements GameSim {
 	public int winner = -1; // 0=自分 1=敵
 	public String skin = "";
 	private boolean finished;
+	/** 開始時の「遊び方」画面（開いている間は sim を進めない）。 */
+	public final HelpGate gate = new HelpGate();
 	private String result = "lose";
 	private SplittableRandom rng = new SplittableRandom(1);
 	private int prevInput;
@@ -145,6 +148,7 @@ public final class FightSim implements GameSim {
 
 	@Override
 	public void init(long seed, Map<String, String> args) {
+		gate.init(args);
 		rng = new SplittableRandom(seed);
 		skin = GameArgs.s(args, "skin", "");
 		retryBase = Math.max(0, GameArgs.i(args, "tries", 0));
@@ -217,6 +221,7 @@ public final class FightSim implements GameSim {
 	@Override
 	public long stateHash() {
 		long h = 1125899906842597L;
+		h = h * 31 + gate.hash();
 		h = h * 31 + phase * 1000L + phaseT;
 		h = h * 31 + Math.round(p.x * 8) + Math.round(e.x * 8) * 7;
 		h = h * 31 + p.hp * 3L + e.hp * 5L + p.st * 11L + e.st * 13L + wins[0] * 17L + wins[1] * 19L;
@@ -229,6 +234,11 @@ public final class FightSim implements GameSim {
 	@Override
 	public void tick(int input) {
 		evN = 0;
+		if (gate.open) {
+			gate.tick(input);
+			return;
+		}
+		input = gate.filter(input);
 		tickNo++;
 		trails();
 		int pressed = In.pressed(input, prevInput);

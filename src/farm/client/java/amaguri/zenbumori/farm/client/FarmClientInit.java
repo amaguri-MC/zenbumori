@@ -9,6 +9,7 @@ public final class FarmClientInit {
 
 	public static void init() {
 		GameRegistry.register("suika", SuikaSim::new, sim -> new SuikaView((SuikaSim) sim));
+		GameRegistry.register("helpcard", HelpSim::new, sim -> new HelpView((HelpSim) sim));
 		ClientEffects.register("farm.state", FarmHud::state);
 		ClientEffects.register("farm.pop", FarmHud::pop);
 		ClientEffects.register("farm.golden", a -> FarmHud.golden());

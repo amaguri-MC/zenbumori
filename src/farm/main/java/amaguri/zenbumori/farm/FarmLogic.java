@@ -45,6 +45,9 @@ public final class FarmLogic implements ChapterLogic {
 	private static long advanceAt = -1;
 	private static final Map<UUID, Integer> HINTS = new HashMap<>();
 	private static final Map<UUID, Long> MUSH_CD = new HashMap<>();
+	/** 「遊び方」を見せた人（牧場）/ 選果台の遊び方を見せた人。章に入るたびに空にする。 */
+	private static final java.util.Set<UUID> HELPED = new java.util.HashSet<>();
+	private static final java.util.Set<UUID> SUIKA_HELPED = new java.util.HashSet<>();
 
 	static void init() {
 		Actors.onClick(TAG_NORI, FarmLogic::noriClick);
@@ -73,7 +76,7 @@ public final class FarmLogic implements ChapterLogic {
 
 	static void refreshObjective(MinecraftServer s) {
 		String o = switch (phase(s)) {
-			case PH_FARM -> goal(s) + "G まで出荷しよう　（今 " + gold(s) + "G）";
+			case PH_FARM -> "出荷して稼ごう　所持金 " + String.format("%,d", gold(s)) + " / " + String.format("%,d", goal(s)) + "G";
 			case PH_NOISE, PH_EGG -> "鶏小屋の卵を見に行こう";
 			case PH_INCUBATOR -> "卵をふかさせてみよう！";
 			default -> "";
@@ -97,6 +100,9 @@ public final class FarmLogic implements ChapterLogic {
 		Director.setFlag(s, "farm.golden", 0);
 		HINTS.clear();
 		MUSH_CD.clear();
+		HELPED.clear();
+		SUIKA_HELPED.clear();
+		FarmHints.reset();
 		coopAt = -1;
 		merchantAt = -1;
 		advanceAt = -1;
@@ -174,6 +180,8 @@ public final class FarmLogic implements ChapterLogic {
 		Farming.cleanup(Stage.level(s), true);
 		HINTS.clear();
 		MUSH_CD.clear();
+		HELPED.clear();
+		SUIKA_HELPED.clear();
 		coopAt = -1;
 		merchantAt = -1;
 		advanceAt = -1;
@@ -188,6 +196,11 @@ public final class FarmLogic implements ChapterLogic {
 		for (ServerPlayer p : Director.party(s)) sound(p.level(), p.position(), "minecraft:block.bell.use", 0.5F, 1.6F);
 		FarmAnimals.layEggs(s);
 		syncHud(s);
+		if (phase(s) == PH_FARM) {
+			for (ServerPlayer p : Director.party(s)) {
+				FarmHints.once(p, "morning", "朝になると、巣箱に新しいたまごが生まれて、牛からまたミルクがしぼれる。作物は水をあげた分だけ育ち続けるよ");
+			}
+		}
 	}
 
 	/** 牧場の今日（1 始まり）。 */
@@ -198,6 +211,18 @@ public final class FarmLogic implements ChapterLogic {
 	// ---------- 0 畑仕事 ----------
 
 	private static void tickFarm(MinecraftServer s, long now) {
+		long ct0 = Director.chapterTicks();
+		// 始まって 4 秒後（章の切り替わりに驚く間のあと）に「遊び方」。キーで閉じる
+		if (ct0 >= 80 && now % 10 == 0) {
+			for (ServerPlayer p : Director.party(s)) {
+				if (HELPED.contains(p.getUUID()) || ScreenGames.isRunningFor(p, "helpcard") || ScreenGames.isRunningFor(p, "suika")) continue;
+				HELPED.add(p.getUUID());
+				ScreenGames.startSolo(p, "helpcard", Map.of("page", "farm", "goal", String.valueOf(goal(s))), r -> {});
+			}
+		}
+		if (now % 10 == 5) {
+			for (ServerPlayer p : Director.party(s)) if (HELPED.contains(p.getUUID()) && !ScreenGames.isRunningFor(p, "helpcard")) FarmHints.tickNear(p);
+		}
 		if (now % 10 == 0 && coopAt < 0 && FarmRules.reached(gold(s), Director.party(s).size())) coopAt = now + 20;
 		if (coopAt >= 0 && now >= coopAt) {
 			coopAt = -1;
@@ -248,7 +273,7 @@ public final class FarmLogic implements ChapterLogic {
 			return;
 		}
 		if (ScreenGames.isRunningFor(sp, "suika")) return;
-		ScreenGames.startSolo(sp, "suika", Map.of(), result -> onSuikaResult(s, sp, result));
+		ScreenGames.startSolo(sp, "suika", Map.of("help", SUIKA_HELPED.add(sp.getUUID()) ? "1" : "short"), result -> onSuikaResult(s, sp, result));
 	}
 
 	static void onSuikaResult(MinecraftServer s, ServerPlayer sp, String result) {

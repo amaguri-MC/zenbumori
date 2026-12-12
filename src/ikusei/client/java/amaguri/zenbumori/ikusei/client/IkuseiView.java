@@ -34,6 +34,27 @@ public final class IkuseiView implements GameView {
 
 	@Override
 	public void render(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
+		renderGame(g, font, w, h, partial);
+		if (sim.gate.open) {
+			amaguri.zenbumori.farm.client.HelpCard.render(g, font, w, h, amaguri.zenbumori.farm.client.HelpPages.of("ikusei", null), sim.gate.shortMode, sim.gate.t);
+		} else {
+			amaguri.zenbumori.farm.client.HelpCard.objective(g, font, w, 2, objective());
+		}
+	}
+
+	private String objective() {
+		return switch (sim.mode) {
+			case IkuseiSim.M_RHYTHM, IkuseiSim.M_RESULT -> "もくてき：← ↓ ↑ → を、おんぷが ラインに かさなる ときに おそう";
+			case IkuseiSim.M_MEAL -> "もくてき：← → で りょうりを えらんで Z で つくろう";
+			case IkuseiSim.M_PLAY -> "もくてき：ペットが ちらっと みた ほうを ← → で えらぼう";
+			case IkuseiSim.M_BATH -> "もくてき：← → を こうごに おして ごしごし あらおう";
+			case IkuseiSim.M_SLEEP -> "もくてき：ねむって げんきを とりもどそう（X で おきる）";
+			case IkuseiSim.M_REVEAL, IkuseiSim.M_TALK, IkuseiSim.M_FINAL -> "もくてき：" + sim.name + " の さいごの すがたを みとどけよう";
+			default -> "もくてき：" + sim.name + " を そだてて きずなを ふかめよう（ごはん で しんか）";
+		};
+	}
+
+	private void renderGame(GuiGraphicsExtractor g, Font font, int w, int h, float partial) {
 		if (cooking()) {
 			if (sim.mode == IkuseiSim.M_RHYTHM && sim.modeT < 7) {
 				renderLcd(g, font, w, h);
