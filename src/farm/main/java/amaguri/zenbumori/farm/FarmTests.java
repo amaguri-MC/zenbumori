@@ -19,6 +19,9 @@ public class FarmTests {
 		check(FarmRules.shipValue(new int[] {0, 0, 0, 1}) == 80, "melon 80");
 		check(FarmRules.shipValue(new int[] {5, 2, 2, 1}) == 100 + 70 + 70 + 80, "mixed");
 		check(FarmRules.shipValue(new int[] {-3, 0, 0, 0}) == 0, "negative ignored");
+		check(FarmRules.shipValue(new int[] {0, 0, 0, 0, 1, 1, 1, 2}) == 100 + 150 + 200 + 100, "milk and eggs");
+		check(FarmRules.milkSize(0) == 0 && FarmRules.milkSize(30) == 1 && FarmRules.milkSize(70) == 2, "milk size");
+		check(FarmRules.dayOf(0) == 1 && FarmRules.dayOf(2399) == 1 && FarmRules.dayOf(2400) == 2, "day");
 		check(FarmRules.plusText(80).equals("+80G"), "plus text");
 		h.succeed();
 	}
