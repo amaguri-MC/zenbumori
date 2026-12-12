@@ -197,10 +197,6 @@ public final class RaceLogic implements ChapterLogic {
 		RaceTrack tr = RaceTrack.get();
 		ensureRacers(s, lv, tr);
 
-		if (phase == Phase.COUNT && now() == 70 && !racers.isEmpty()) { // TEMP_DEBUG_WIN
-			win(s, racers.values().iterator().next()); // TEMP_DEBUG_WIN
-			t = 0; // TEMP_DEBUG_WIN
-		} // TEMP_DEBUG_WIN
 		switch (phase) {
 			case COUNT -> {
 				if (t == T_THREE) Director.effect(s, "race.count", "3");
