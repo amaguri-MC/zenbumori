@@ -1,0 +1,9 @@
+{
+	"schemaVersion": 1,
+	"id": "zenbumori-gametest",
+	"version": "1.0.0",
+	"name": "Zenbumori client game test",
+	"environment": "client",
+	"entrypoints": { "fabric-client-gametest": ["amaguri.zenbumori.gametest.ZbClientGameTest"] },
+	"depends": { "zenbumori": "*" }
+}
