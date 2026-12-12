@@ -30,6 +30,7 @@ public final class ChameleonClientInit {
 		});
 		ClientEffects.register("chameleon.found", args -> {
 			ChameleonClient.foundAtMs = System.currentTimeMillis();
+			Hints.show("found", "見つかったら自由に歩いて、みんなの隠れっぷりを見てまわれるよ");
 			Sfx.play("minecraft:entity.ghast.scream", 0.55f);
 			Sfx.play("minecraft:entity.enderman.stare", 0.8f);
 			Sfx.play("minecraft:entity.warden.sonic_boom", 1.6f);
@@ -41,6 +42,7 @@ public final class ChameleonClientInit {
 			} catch (NumberFormatException e) {
 				ChameleonClient.missCount++;
 			}
+			Hints.show("miss", "見逃された！ この回数がランキングになるよ");
 			Sfx.play("minecraft:entity.experience_orb.pickup", 1.4f);
 			Sfx.play("minecraft:block.note_block.xylophone", 1.8f);
 		});

@@ -35,6 +35,7 @@ final class ChameleonHud {
 		if (ph == Chameleon.PH_PREP) drawSpoitToast(g, font, W, H, now);
 		if (ph == Chameleon.PH_SEEK) drawMissToast(g, font, W, H, now);
 		if (ph == Chameleon.PH_RESULT) drawBoard(g, font, W, H, now);
+		if (ph != Chameleon.PH_NONE) Hints.draw(g, font, W, 72);
 		drawJumpscare(g, font, W, H, now);
 	}
 
@@ -166,7 +167,7 @@ final class ChameleonHud {
 		int sx = (int) (Math.sin(now / 17.0) * 6 * (1 - t)), sy = (int) (Math.cos(now / 23.0) * 6 * (1 - t));
 		float zoom = 1.0f + 0.5f * Pop.easeOutCubic(t);
 		// 立ち絵の差し込み口（ユーザーが用意した外注イラスト。同梱の絵は無い）
-		Art.Tex tex = Art.get("novel/heroine_ghost");
+		Art.Tex tex = Art.get("novel/ghost_normal");
 		if (tex != null && alpha > 200) {
 			int ih = (int) (H * 1.7f * zoom), iw = ih * tex.w() / Math.max(1, tex.h());
 			Draw.image(g, tex, W / 2 - iw / 2 + sx, (int) (H * 0.5f - ih * 0.24f) + sy, iw, ih);

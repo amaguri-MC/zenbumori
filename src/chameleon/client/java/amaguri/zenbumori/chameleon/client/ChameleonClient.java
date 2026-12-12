@@ -10,6 +10,7 @@ import com.mojang.blaze3d.platform.Window;
 import java.io.InputStream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.core.BlockPos;
@@ -29,6 +30,7 @@ public final class ChameleonClient {
 	static boolean seen = false;
 	static String board = "";
 	static long phaseStartMs = 0;
+	private static boolean howtoShown = false;
 	private static CameraType savedCamera = null;
 	private static boolean prevG, prevV, prevC;
 
@@ -54,21 +56,35 @@ public final class ChameleonClient {
 		pose = s.pose();
 		if (!s.board().isEmpty() || phase != Chameleon.PH_RESULT) board = s.board();
 		if (old != phase) onPhase(old, phase);
+		if (phase == Chameleon.PH_SEEK && seen && meter >= 0) Hints.show("seen", "亡霊に見られてる！ 目が開ききる前に視界から外れるのを待とう");
 	}
 
 	private static void onPhase(int old, int now) {
 		Minecraft mc = Minecraft.getInstance();
 		phaseStartMs = System.currentTimeMillis();
+		// 画面を開く・固定する前に、押しっぱなしの移動キーを離す（26.2 の gui.setScreen は離してくれず、
+		// 部屋へ歩いて入った時の「前へ」が押されたまま残って勝手に前進し続けた）
+		stopMoving();
 		if (old == Chameleon.PH_NONE && savedCamera == null) savedCamera = mc.options.getCameraType();
 		switch (now) {
 			case Chameleon.PH_PREP -> {
 				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-				if (mc.gui.screen() == null) mc.gui.setScreen(new PaintScreen());
+				// 1 回目は遊び方（キーで閉じる→お絵描き）。2 回目からは短い 1 行だけ
+				if (mc.gui.screen() == null) {
+					if (!howtoShown) {
+						howtoShown = true;
+						mc.gui.setScreen(new HowToScreen());
+					} else {
+						Hints.show("retry", "体をぬって隠れよう！ G：お絵かき　V：色をひろう");
+						mc.gui.setScreen(new PaintScreen());
+					}
+				}
 			}
 			case Chameleon.PH_SEEK -> {
-				if (mc.gui.screen() instanceof PaintScreen) mc.gui.setScreen(null);
+				if (mc.gui.screen() instanceof PaintScreen || mc.gui.screen() instanceof HowToScreen) mc.gui.setScreen(null);
 				PaintState.flush();
 				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				Hints.show("seek", "動くと目立つ！ 首を回したりポーズを変えるとバレやすい");
 			}
 			case Chameleon.PH_NONE -> end();
 			default -> {
@@ -76,11 +92,30 @@ public final class ChameleonClient {
 		}
 	}
 
+	/** 移動キーを全部離す（押しっぱなしの状態を消す）。 */
+	static void stopMoving() {
+		KeyMapping.releaseAll();
+		holdStill();
+	}
+
+	/** 今の tick だけ移動・ジャンプ・ダッシュのキーを押していないことにする。 */
+	static void holdStill() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.options == null) return;
+		mc.options.keyUp.setDown(false);
+		mc.options.keyDown.setDown(false);
+		mc.options.keyLeft.setDown(false);
+		mc.options.keyRight.setDown(false);
+		mc.options.keyJump.setDown(false);
+		mc.options.keySprint.setDown(false);
+		if (mc.player != null) mc.player.setSprinting(false);
+	}
+
 	/** かくれんぼが終わった・切断した：視点・画面・テクスチャを戻す。 */
 	static void end() {
 		Minecraft mc = Minecraft.getInstance();
 		phase = Chameleon.PH_NONE;
-		if (mc.gui.screen() instanceof PaintScreen) mc.gui.setScreen(null);
+		if (mc.gui.screen() instanceof PaintScreen || mc.gui.screen() instanceof HowToScreen) mc.gui.setScreen(null);
 		if (savedCamera != null) {
 			mc.options.setCameraType(savedCamera);
 			savedCamera = null;
@@ -101,6 +136,8 @@ public final class ChameleonClient {
 		if (left > 0) left--;
 		PaintState.tick();
 		if (mc.player == null) return;
+		// 鬼の番で隠れている間は動けない（サーバーも固定する。こちらでも歩く入力を消して前へ滑らないように）
+		if (phase == Chameleon.PH_SEEK && meter != -1) holdStill();
 		Window w = mc.getWindow();
 		boolean free = mc.gui.screen() == null && mc.isWindowActive();
 		boolean g = free && InputConstants.isKeyDown(w, InputConstants.KEY_G);
@@ -145,6 +182,7 @@ public final class ChameleonClient {
 		spoitColor = rgb;
 		spoitName = st.getBlock().getName().getString();
 		spoitAtMs = System.currentTimeMillis();
+		Hints.show("spoit", "ひろった色は下のパレットに入るよ。その色で体をぬろう");
 		Sfx.play("minecraft:entity.item.pickup", 1.7f);
 		Sfx.play("minecraft:block.note_block.chime", 1.5f);
 	}
