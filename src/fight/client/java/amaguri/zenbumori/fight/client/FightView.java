@@ -164,9 +164,9 @@ public final class FightView implements GameView {
 		float x = (float) (e.px + (e.x - e.px) * partial);
 		float y = (float) (e.py + (e.y - e.py) * partial);
 		float pulse = 0.8f + 0.2f * (float) Math.sin(frame * 0.35);
-		int aw = Math.round(120 * s * (0.95f + 0.1f * pulse)), ah = Math.round(190 * s * pulse + 10 * s);
-		int alpha = e.st == FightSim.S_LIE ? 60 : (int) (200 * pulse);
-		int sx = Math.round(offX + x * s - aw / 2f), sy = Math.round(groundY - y * s - ah + 14 * s);
+		int aw = Math.round(64 * s * (0.95f + 0.1f * pulse)), ah = Math.round(44 * s * pulse + 6 * s);
+		int alpha = e.st == FightSim.S_LIE ? 40 : (int) (110 * pulse);
+		int sx = Math.round(offX + x * s - aw / 2f), sy = Math.round(groundY - y * s - ah + 6 * s);
 		if (au != null) {
 			g.blit(RenderPipelines.GUI_TEXTURED, au.id(), sx, sy, 0f, 0f, aw, ah, au.w(), au.h(), au.w(), au.h(), (alpha << 24) | 0xFFFFFF);
 		} else {
@@ -191,7 +191,7 @@ public final class FightView implements GameView {
 		float[] pr = f.prev, cu = f.pose;
 		float lean = ip(pr, cu, 0, partial), head = ip(pr, cu, 1, partial), an = ip(pr, cu, 2, partial), af = ip(pr, cu, 3, partial);
 		float ln = ip(pr, cu, 4, partial), lf = ip(pr, cu, 5, partial), tilt = ip(pr, cu, 6, partial);
-		int tint = giant ? 0xFFFF9C90 : 0xFFFFFFFF;
+		int tint = giant ? 0xFFFF8878 : 0xFFFFFFFF;
 		if (f.flash > 0 && (f.flash & 1) == 0) tint = giant ? 0xFFFFE0E0 : 0xFFFFD0D0;
 		if (f.inv > 3 && f.st == FightSim.S_GETUP) tint = (tint & 0x00FFFFFF) | 0xAA000000;
 		float k = (giant ? 4f : 2f) * s;
