@@ -17,6 +17,12 @@ import java.util.SplittableRandom;
 public final class FightSim implements GameSim {
 	public static final int W = 400;
 	public static final int MIN_X = 26, MAX_X = 374;
+	/** 重力（1 tick あたり）。前は 0.5。ジャンプを短く素早くした。 */
+	public static final double GRAV = 0.7;
+	/** 先行入力（ボタンを覚えておく tick 数）。前は 6。 */
+	public static final int BUF_TICKS = 4;
+	/** 前・後ろ 2 度押しのダッシュの長さ（tick）。 */
+	public static final int DASH_TICKS = 7;
 	// フェーズ
 	public static final int PH_INTRO = 0, PH_FIGHT = 1, PH_KO = 2, PH_WIN = 3, PH_END = 4, PH_CONTINUE = 5, PH_DONE = 6;
 	// 状態
@@ -61,15 +67,15 @@ public final class FightSim implements GameSim {
 
 	public static final Move[] MOVES = new Move[14];
 	static {
-		MOVES[M_PUNCH] = new Move(1, 2, 3, 40, 7, 4, 0, 1.0, false, false, 1, 8, 36, 28, 52, P(0, 0, -50, 40, 14, -14), P(14, 0, 92, 30, 24, -20));
-		MOVES[M_KICK] = new Move(2, 3, 5, 70, 9, 5, 0, 1.6, false, false, 2, 8, 44, 12, 42, P(-6, 0, 50, 40, 60, -30), P(-10, 0, 40, 60, 98, -14));
-		MOVES[M_CPUNCH] = new Move(1, 2, 4, 30, 7, 4, 0, 0.8, false, false, 1, 8, 34, 8, 26, P(20, 0, -20, 60, 58, -48), P(26, 0, 95, 60, 58, -48));
-		MOVES[M_SWEEP] = new Move(3, 3, 7, 60, 12, 6, FightRules.LVL_LOW, 2.0, true, false, 0, 6, 48, 0, 12, P(30, 0, 70, 70, 60, -50), P(38, -5, 70, 70, 100, -60));
+		MOVES[M_PUNCH] = new Move(1, 2, 2, 40, 7, 4, 0, 1.0, false, false, 1, 8, 36, 28, 52, P(0, 0, -50, 40, 14, -14), P(14, 0, 92, 30, 24, -20));
+		MOVES[M_KICK] = new Move(2, 3, 4, 70, 9, 5, 0, 1.6, false, false, 2, 8, 44, 12, 42, P(-6, 0, 50, 40, 60, -30), P(-10, 0, 40, 60, 98, -14));
+		MOVES[M_CPUNCH] = new Move(1, 2, 3, 30, 7, 4, 0, 0.8, false, false, 1, 8, 34, 8, 26, P(20, 0, -20, 60, 58, -48), P(26, 0, 95, 60, 58, -48));
+		MOVES[M_SWEEP] = new Move(2, 3, 5, 60, 12, 6, FightRules.LVL_LOW, 2.0, true, false, 0, 6, 48, 0, 12, P(30, 0, 70, 70, 60, -50), P(38, -5, 70, 70, 100, -60));
 		MOVES[M_AIRP] = new Move(1, 16, 0, 55, 8, 5, FightRules.LVL_OVERHEAD, 1.0, false, true, 0, 6, 30, 14, 40, P(0, 0, 100, 100, 50, -20), P(8, 0, 95, 40, 50, -20));
 		MOVES[M_AIRK] = new Move(1, 16, 0, 75, 10, 6, FightRules.LVL_OVERHEAD, 1.4, false, true, 0, 4, 34, -4, 22, P(-4, 0, 110, 90, 60, -20), P(-8, 0, 110, 90, 100, -20));
-		MOVES[M_GRAB] = new Move(2, 2, 10, 140, 0, 0, 0, 0, true, false, 0, 0, 34, 0, 50, P(4, 0, 60, 60, 14, -14), P(10, 0, 100, 100, 20, -20));
-		MOVES[M_FIRE] = new Move(5, 1, 8, 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0, 0, P(-10, 0, -60, -50, 20, -20), P(14, 0, 95, 95, 30, -30));
-		MOVES[M_UPPER] = new Move(1, 7, 12, 130, 10, 6, 0, 1.0, true, true, 0, -2, 30, 4, 76, P(0, 0, 20, 0, 40, -40), P(-8, -10, 175, 60, 30, -10));
+		MOVES[M_GRAB] = new Move(2, 2, 7, 140, 0, 0, 0, 0, true, false, 0, 0, 34, 0, 50, P(4, 0, 60, 60, 14, -14), P(10, 0, 100, 100, 20, -20));
+		MOVES[M_FIRE] = new Move(3, 1, 6, 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0, 0, P(-10, 0, -60, -50, 20, -20), P(14, 0, 95, 95, 30, -30));
+		MOVES[M_UPPER] = new Move(1, 6, 8, 130, 10, 6, 0, 1.0, true, true, 0, -2, 30, 4, 76, P(0, 0, 20, 0, 40, -40), P(-8, -10, 175, 60, 30, -10));
 		// 敵（巨大化したチビ）：予備動作が長い代わりに重い
 		MOVES[M_EPUNCH] = new Move(7, 3, 11, 150, 10, 6, 0, 2.0, false, false, 1, 14, 80, 56, 112, P(-10, 0, -80, 30, 14, -14), P(20, 0, 95, 30, 24, -20));
 		MOVES[M_EKICK] = new Move(6, 4, 12, 130, 10, 6, 0, 2.0, false, false, 2, 10, 74, 8, 62, P(-8, 0, 60, 30, 70, -30), P(-12, 0, 50, 60, 100, -14));
@@ -83,7 +89,7 @@ public final class FightSim implements GameSim {
 		public int face = 1, hp = 1000, maxHp = 1000, hpTrail = 1000, trailWait;
 		public int st, t, move = -1, stun, inv, landLag, flash, shake, combo, fireCd;
 		public boolean hitDone, connected, guard, crouchHeld, giant;
-		public int buf, bufTtl;
+		public int buf, bufTtl, dashT;
 		public double hw = 10, h = 60;
 		public final float[] pose = new float[7], prev = new float[7];
 		// AI
@@ -107,7 +113,7 @@ public final class FightSim implements GameSim {
 	}
 
 	public static final class Proj {
-		public double x, y, vx;
+		public double x, y, vx, px;
 		public int owner, kind, life, age;
 		public boolean dead;
 	}
@@ -177,7 +183,7 @@ public final class FightSim implements GameSim {
 		e.px = e.x;
 		for (Fighter f : new Fighter[] {p, e}) {
 			f.y = 0; f.py = 0; f.vx = 0; f.vy = 0; f.st = S_IDLE; f.t = 0; f.move = -1; f.stun = 0; f.inv = 0; f.landLag = 0;
-			f.hp = f.maxHp; f.hpTrail = f.maxHp; f.trailWait = 0; f.combo = 0; f.fireCd = 0; f.buf = 0; f.bufTtl = 0;
+			f.hp = f.maxHp; f.hpTrail = f.maxHp; f.trailWait = 0; f.combo = 0; f.fireCd = 0; f.buf = 0; f.bufTtl = 0; f.dashT = 0;
 			f.aiT = 20; f.aiPlan = 0; f.aiGuardT = 0; f.aiMove = -1; f.aiReactFor = -1; f.flash = 0; f.shake = 0;
 			f.hitDone = false; f.connected = false; f.guard = false;
 			System.arraycopy(POSE_IDLE, 0, f.pose, 0, 7);
@@ -240,6 +246,13 @@ public final class FightSim implements GameSim {
 		}
 		input = gate.filter(input);
 		tickNo++;
+		// 描画の補間用：この tick の前の位置・ポーズ・飛び道具を必ず保存（ヒットストップ中などでも止まって見える）
+		for (Fighter f : new Fighter[] {p, e}) {
+			f.px = f.x;
+			f.py = f.y;
+			System.arraycopy(f.pose, 0, f.prev, 0, 7);
+		}
+		for (Proj pr : projs) pr.px = pr.x;
 		trails();
 		int pressed = In.pressed(input, prevInput);
 		prevInput = input;
@@ -263,11 +276,12 @@ public final class FightSim implements GameSim {
 				}
 			}
 			case PH_FIGHT -> {
+				record(input, pressed); // ヒットストップ中の入力も取りこぼさない
 				if (hitstop > 0) {
 					hitstop--;
 					return;
 				}
-				fightStep(input, pressed);
+				fightStep(input);
 			}
 			case PH_KO -> {
 				if (hitstop > 0) {
@@ -368,7 +382,7 @@ public final class FightSim implements GameSim {
 				f.vx *= 0.9;
 				if (f.y > 0 || f.vy > 0) {
 					f.y += f.vy;
-					f.vy -= 0.5;
+					f.vy -= GRAV;
 					if (f.y <= 0) {
 						f.y = 0;
 						f.vy = 0;
@@ -394,25 +408,26 @@ public final class FightSim implements GameSim {
 
 	// ---------------------------------------------------------------- 戦闘
 
-	private void fightStep(int input, int pressed) {
-		timerTicks--;
-		// 入力履歴
+		/** 入力履歴と先行入力（BUF_TICKS tick）。ヒットストップ中も毎 tick 呼ぶ。 */
+	private void record(int input, int pressed) {
 		int d = FightRules.dir(input, p.face);
 		if (histN == hist.length) {
 			System.arraycopy(hist, 1, hist, 0, hist.length - 1);
 			histN--;
 		}
 		hist[histN++] = d;
-
-		p.px = p.x; p.py = p.y; e.px = e.x; e.py = e.y;
-		p.crouchHeld = (input & In.DOWN) != 0;
-		e.crouchHeld = false;
 		if (pressed != 0) {
 			p.buf = pressed & (In.OK | In.BACK | In.SUB | In.SPECIAL);
-			p.bufTtl = 6;
+			p.bufTtl = BUF_TICKS;
 		} else if (p.bufTtl > 0 && --p.bufTtl == 0) {
 			p.buf = 0;
 		}
+	}
+
+	private void fightStep(int input) {
+		timerTicks--;
+		p.crouchHeld = (input & In.DOWN) != 0;
+		e.crouchHeld = false;
 		for (Fighter f : new Fighter[] {p, e}) {
 			if (f.inv > 0) f.inv--;
 			if (f.fireCd > 0) f.fireCd--;
@@ -438,13 +453,13 @@ public final class FightSim implements GameSim {
 			perfect = wf.hp >= wf.maxHp;
 			loser.st = S_KD;
 			if (loser.vy <= 0 && loser.y <= 0) {
-				loser.vy = 3.2;
-				loser.vx = -loser.face * 2.2;
+				loser.vy = 3.8;
+				loser.vx = -loser.face * 2.6;
 			}
 			phase = PH_KO;
 			phaseT = 0;
 			timeUp = false;
-			hitstop = 8;
+			hitstop = 5;
 			comboTimer = 30;
 			ev(EV_KO);
 			return;
@@ -483,8 +498,8 @@ public final class FightSim implements GameSim {
 				if ((input & In.UP) != 0 && !down) {
 					f.st = S_JUMP;
 					f.t = 0;
-					f.vy = 7.2;
-					f.vx = fwd ? f.face * 2.6 : back ? -f.face * 2.1 : 0;
+					f.vy = 8.6;
+					f.vx = fwd ? f.face * 3.6 : back ? -f.face * 3.0 : 0;
 					ev(EV_JUMP);
 					f.bufTtl = 0;
 					return;
@@ -494,17 +509,21 @@ public final class FightSim implements GameSim {
 					f.vx = 0;
 				} else if (fwd) {
 					if (f.st != S_WALK_F) f.t = 0;
+					if (f.dashT == 0 && doubleTap(6)) f.dashT = DASH_TICKS;
 					f.st = S_WALK_F;
-					f.vx = f.face * 2.3;
+					f.vx = f.face * (f.dashT > 0 ? 6.0 : 3.2);
 				} else if (back) {
 					if (f.st != S_WALK_B) f.t = 0;
+					if (f.dashT == 0 && doubleTap(4)) f.dashT = DASH_TICKS;
 					f.st = S_WALK_B;
-					f.vx = -f.face * 1.9;
+					f.vx = -f.face * (f.dashT > 0 ? 5.5 : 2.6);
 				} else {
 					if (f.st != S_IDLE) f.t = 0;
 					f.st = S_IDLE;
 					f.vx = 0;
 				}
+				if ((!fwd && !back) || down) f.dashT = 0;
+				else if (f.dashT > 0) f.dashT--;
 			}
 			case S_ATK -> {
 				Move m = MOVES[f.move];
@@ -519,6 +538,14 @@ public final class FightSim implements GameSim {
 			}
 			default -> {}
 		}
+	}
+
+	/** 今押している方向 code（6=前 4=後ろ）を、いったん離してもう一度入れた（2 度押し）か。 */
+	private boolean doubleTap(int code) {
+		int n = histN;
+		if (n < 3 || hist[n - 1] != code || hist[n - 2] == code) return false;
+		for (int i = n - 3, k = 0; i >= 0 && k < 6; i--, k++) if (hist[i] == code) return true;
+		return false;
 	}
 
 	/** バッファのボタンから技を出す。出したら true。 */
@@ -575,7 +602,7 @@ public final class FightSim implements GameSim {
 			callT = 36;
 		}
 		if (mv == M_UPPER) {
-			f.vy = 5.6;
+			f.vy = 6.6;
 			f.vx = f.face * 0.9;
 			f.inv = 7;
 			ev(EV_UPPER);
@@ -716,7 +743,7 @@ public final class FightSim implements GameSim {
 						f.vy = 0;
 						f.st = S_LAND;
 						f.t = 0;
-						f.landLag = f.move == M_UPPER ? 8 : 2;
+						f.landLag = f.move == M_UPPER ? 5 : 1;
 						f.vx = 0;
 						f.move = -1;
 						ev(EV_LAND);
@@ -789,7 +816,7 @@ public final class FightSim implements GameSim {
 		f.x += f.vx;
 		if (f.y > 0 || f.vy > 0) {
 			f.y += f.vy;
-			f.vy -= 0.5;
+			f.vy -= GRAV;
 			if (f.y < 0) f.y = 0;
 		}
 		if (f.x < MIN_X) {
@@ -831,6 +858,7 @@ public final class FightSim implements GameSim {
 		pr.owner = f == p ? 0 : 1;
 		pr.kind = kind;
 		pr.x = x;
+		pr.px = x;
 		pr.y = y;
 		pr.vx = vx;
 		pr.life = 160;
@@ -868,9 +896,9 @@ public final class FightSim implements GameSim {
 			double hx = pr.kind == 0 ? 7 : 12, h0 = pr.kind == 0 ? pr.y - 7 : 0, h1 = pr.kind == 0 ? pr.y + 7 : 16;
 			if (FightRules.overlap(pr.x - hx, h0, pr.x + hx, h1, d.x - d.hw, d.y, d.x + d.hw, d.hurtTop()) && d.inv == 0) {
 				pr.dead = true;
-				if (pr.kind == 0) applyHit(a, d, 80, 10, 6, FightRules.LVL_MID, 1.2, false, pr.x, pr.y, true, 10);
+				if (pr.kind == 0) applyHit(a, d, 80, 10, 6, FightRules.LVL_MID, 1.2, false, pr.x, pr.y, true, 2);
 				else {
-					applyHit(a, d, 120, 14, 8, FightRules.LVL_LOW, 2.0, false, pr.x, 8, true, 12);
+					applyHit(a, d, 120, 14, 8, FightRules.LVL_LOW, 2.0, false, pr.x, 8, true, 3);
 					ev(EV_WAVE_HIT);
 				}
 			}
@@ -890,12 +918,12 @@ public final class FightSim implements GameSim {
 		d.trailWait = 24;
 		d.st = S_KD;
 		d.t = 0;
-		d.vy = d.giant ? 3.0 : 3.8;
+		d.vy = d.giant ? 3.5 : 4.5;
 		d.vx = a.face * 2.6;
 		d.flash = 8;
 		d.shake = 10;
 		d.combo = 0;
-		hitstop = 6;
+		hitstop = 3;
 		addFx(d.x, d.h * 0.5, 0);
 		ev(EV_THROW);
 		bumpCombo(a, dm);
@@ -903,12 +931,12 @@ public final class FightSim implements GameSim {
 
 	/** 敵に与えるダメージ倍率（初回は硬く、負けるほど柔らかく）。 */
 	private double dealt() {
-		return 0.36 + (1 - diff) * 0.9;
+		return 0.19 + (1 - diff) * 1.15;
 	}
 
 	/** 自分が受けるダメージ倍率。 */
 	private double taken() {
-		return 0.6 + 0.85 * diff;
+		return 1.0 + 0.8 * diff;
 	}
 
 	private void attackHit(Fighter a, Fighter d) {
@@ -922,7 +950,7 @@ public final class FightSim implements GameSim {
 		a.hitDone = true;
 		double hx = a.face > 0 ? bx[1] : bx[0];
 		double hy = a.y + (m.y0 + m.y1) / 2;
-		applyHit(a, d, m.dmg, m.hs, m.bs, m.lvl, m.push, m.kd, Math.min(Math.max(hx, d.x - d.hw), d.x + d.hw), hy, false, m.dmg >= 100 ? 7 : m.dmg >= 60 ? 5 : 3);
+		applyHit(a, d, m.dmg, m.hs, m.bs, m.lvl, m.push, m.kd, Math.min(Math.max(hx, d.x - d.hw), d.x + d.hw), hy, false, m.dmg >= 100 ? 3 : 2);
 	}
 
 	private void applyHit(Fighter a, Fighter d, int dmg, int hs, int bs, int lvl, double push, boolean kd, double fx, double fy, boolean proj, int stop) {
@@ -939,7 +967,7 @@ public final class FightSim implements GameSim {
 			d.t = 0;
 			d.vx = a.face * push * 1.2;
 			if (!proj) a.vx = -a.face * push * 0.3;
-			hitstop = Math.max(hitstop, 2);
+			hitstop = Math.max(hitstop, 1);
 			addFx(fx, fy, 1);
 			ev(EV_GUARD);
 			return;
@@ -960,7 +988,7 @@ public final class FightSim implements GameSim {
 		if (kd || air || d.hp <= 0) {
 			d.st = S_KD;
 			d.t = 0;
-			d.vy = d.giant ? 2.6 : (air ? 2.4 : 3.6);
+			d.vy = d.giant ? 3.1 : (air ? 2.8 : 4.3);
 			d.vx = a.face * (push > 1.5 ? 2.4 : 1.8);
 			ev(EV_HEAVY);
 		} else {
@@ -1008,7 +1036,7 @@ public final class FightSim implements GameSim {
 
 	private void animate() {
 		for (Fighter f : new Fighter[] {p, e}) {
-			System.arraycopy(f.pose, 0, f.prev, 0, 7);
+			
 			float[] tg = target(f);
 			float k = f.st == S_ATK ? 0.92f : 0.8f;
 			for (int i = 0; i < 7; i++) f.pose[i] += (tg[i] - f.pose[i]) * k;

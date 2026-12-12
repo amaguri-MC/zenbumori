@@ -136,7 +136,7 @@ public final class FightView implements GameView {
 		resolveSkin();
 		// 画面ゆれ（強い攻撃のヒットストップ中）
 		int shx = 0, shy = 0;
-		if (sim.hitstop > 2 || (sim.phase == FightSim.PH_KO && sim.phaseT < 10)) {
+		if (sim.hitstop >= 2 || (sim.phase == FightSim.PH_KO && sim.phaseT < 10)) {
 			shx = (frame % 2 == 0 ? 3 : -3);
 			shy = (frame % 3 == 0 ? 2 : -1);
 		}
@@ -301,7 +301,7 @@ public final class FightView implements GameView {
 
 	private void drawProjs(GuiGraphicsExtractor g, Art.Tex fx, float offX, float groundY, float s, float partial) {
 		for (FightSim.Proj pr : sim.projs) {
-			float x = (float) (pr.x + pr.vx * (partial - 1));
+			float x = (float) (pr.px + (pr.x - pr.px) * partial);
 			float sx = offX + x * s, sy = groundY - (float) pr.y * s;
 			int face = pr.vx >= 0 ? 1 : -1;
 			if (pr.kind == 0) {
