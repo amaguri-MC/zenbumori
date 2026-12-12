@@ -81,6 +81,17 @@ public final class ScreenGames {
 		return ss.id;
 	}
 
+	/** ノベルを開く（name・player を自動で入れる）。extra は台本の変数（null 可）。 */
+	public static int novel(MinecraftServer s, String script, Map<String, String> extra, Callback cb) {
+		Map<String, String> a = new java.util.LinkedHashMap<>();
+		if (extra != null) a.putAll(extra);
+		a.put("script", script);
+		a.put("name", Director.heroineName(s));
+		ServerPlayer rep = Director.rep(s);
+		a.put("player", rep == null ? "あなた" : rep.getName().getString());
+		return start(s, "novel", a, cb);
+	}
+
 	/** 1人だけに開く（観戦なし）。 */
 	public static int startSolo(ServerPlayer player, String gameId, Map<String, String> args, Callback cb) {
 		Session ss = new Session(nextId++, gameId, ThreadLocalRandom.current().nextLong(), encode(args), true, player.getUUID(), cb);

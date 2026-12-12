@@ -21,7 +21,7 @@ public class PromptScreen extends Screen {
 		this.p = p;
 	}
 
-	static void init() {
+	static void register() {
 		ClientPlayNetworking.registerGlobalReceiver(PromptPayload.TYPE, (p, ctx) -> Minecraft.getInstance().gui.setScreen(new PromptScreen(p)));
 	}
 

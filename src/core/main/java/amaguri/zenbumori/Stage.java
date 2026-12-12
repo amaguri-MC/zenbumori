@@ -80,9 +80,15 @@ public final class Stage {
 	/** 地点（無ければ例外。名前の一覧は CONTRACT.md）。 */
 	public static Point point(String name) {
 		Point p = POINTS.get(name);
-		if (p == null) throw new IllegalArgumentException("unknown stage point: " + name);
-		return p;
+		if (p != null) return p;
+		// 地点が無い（map 統合前など）：エリア原点の少し上で代用する
+		String area = name.contains(".") ? name.substring(0, name.indexOf('.')) : "farm";
+		BlockPos o = AREAS.getOrDefault(area, AREAS.get("farm"));
+		if (WARNED.add(name)) Zenbumori.LOGGER.warn("unknown stage point {} (using area origin)", name);
+		return new Point(new Vec3(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5), 0f);
 	}
+
+	private static final java.util.Set<String> WARNED = new java.util.HashSet<>();
 
 	public static boolean hasPoint(String name) {
 		return POINTS.containsKey(name);
@@ -188,7 +194,9 @@ public final class Stage {
 	private static void queue(String area) {
 		InputStream in = Stage.class.getResourceAsStream("/data/zenbumori/stage/" + area + ".txt");
 		if (in == null) {
-			Zenbumori.LOGGER.warn("no stage file for area {}", area);
+			// 地形ファイルが無い（map 統合前）：原点に 64×64 の仮の床を置く
+			Zenbumori.LOGGER.warn("no stage file for area {} (placing a test floor)", area);
+			JOBS.add(new Job(area, AREAS.get(area), List.of("P 1 minecraft:smooth_stone", "F -32 -1 -32 31 -1 31 1")));
 			return;
 		}
 		try (BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {

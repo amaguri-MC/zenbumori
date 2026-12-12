@@ -9,7 +9,7 @@ public class ZenbumoriClient implements ClientModInitializer {
 		ClientEffects.init();
 		GameClient.init();
 		Hud.init();
-		PromptScreen.init();
+		PromptScreen.register();
 
 		amaguri.zenbumori.actor.client.ActorClientInit.init();
 		amaguri.zenbumori.farm.client.FarmClientInit.init();
