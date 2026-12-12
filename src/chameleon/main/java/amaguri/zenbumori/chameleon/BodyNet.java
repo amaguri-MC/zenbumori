@@ -86,18 +86,22 @@ public final class BodyNet {
 		for (int i = 0; i < N; i++) px[i] = FACE_OF[i] >= 0 ? (0xFF000000 | (px[i] & 0xFFFFFF)) : 0;
 	}
 
-	/** 各面の平均色（リニア RGB）。[part*6+face][3]。 */
+	/**
+	 * 各面の平均色（リニア RGB）と見える画素数。[part*6+face][4]（[3] = 見える画素数）。
+	 * 他の部位に埋もれた画素（腕・脚の内側など。BodyGeom.exposed）は外から見えないので数えない。
+	 */
 	public static double[][] faceAverages(int[] px) {
-		double[][] sum = new double[PARTS * FACES][3];
+		double[][] sum = new double[PARTS * FACES][4];
 		for (int i = 0; i < N; i++) {
 			int f = FACE_OF[i];
-			if (f < 0) continue;
+			if (f < 0 || !BodyGeom.exposed(i)) continue;
 			int c = px[i];
 			sum[f][0] += ColorMath.toLinear((c >> 16) & 255);
 			sum[f][1] += ColorMath.toLinear((c >> 8) & 255);
 			sum[f][2] += ColorMath.toLinear(c & 255);
+			sum[f][3] += 1;
 		}
-		for (int f = 0; f < sum.length; f++) for (int k = 0; k < 3; k++) sum[f][k] /= FACE_AREA[f];
+		for (int f = 0; f < sum.length; f++) if (sum[f][3] > 0) for (int k = 0; k < 3; k++) sum[f][k] /= sum[f][3];
 		return sum;
 	}
 
@@ -115,7 +119,7 @@ public final class BodyNet {
 
 	/**
 	 * 帯 band を (f, r, u) の向き（体から見た霊の方向・単位ベクトル）から見たときの見えている色（リニア RGB）。
-	 * 各面の平均色を「面積 × 向きの cos」で重み付けして混ぜる。見える面が無ければ null。
+	 * 各面の平均色を「見える面積 × 向きの cos」で重み付けして混ぜる。見える面が無ければ null。
 	 */
 	public static double[] visibleColor(double[][] faceAvg, int band, double f, double r, double u) {
 		double[] c = new double[3];
@@ -125,8 +129,9 @@ public final class BodyNet {
 			for (int face = 0; face < FACES; face++) {
 				double dot = faceDot(face, f, r, u);
 				if (dot <= 0) continue;
-				double w = dot * FACE_AREA[p * FACES + face];
 				double[] a = faceAvg[p * FACES + face];
+				double w = dot * a[3];
+				if (w <= 0) continue;
 				c[0] += a[0] * w;
 				c[1] += a[1] * w;
 				c[2] += a[2] * w;

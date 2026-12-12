@@ -103,4 +103,30 @@ public class ChameleonTests {
 		check(g[0] == 0, "mask");
 		h.succeed();
 	}
+
+	@GameTest
+	public void pickEveryVisibleTexel(GameTestHelper h) {
+		// いろんな向きから光線を当てて、見えるテクセルが全部塗れる（下面・内側の面の取りこぼしが無い）
+		double cov = BodyGeom.pickCoverage(160, 0.5);
+		check(cov >= 0, "picked a hidden texel");
+		check(cov >= 0.999, "pick coverage " + cov);
+		check(BodyGeom.exposedCount() > 1100 && BodyGeom.exposedCount() < 1632, "exposed " + BodyGeom.exposedCount());
+		// 向き込み：西（yaw 90）を向いた体を西側から東へ撃つと頭の正面、真下からは足の裏
+		double[] o = BodyGeom.toLocal(-3, 1.75, 0, 0, 0, 0, 90, 1, false), d = BodyGeom.toLocal(1, 0, 0, 0, 0, 0, 90, 1, true);
+		int t = BodyGeom.pick(o, d);
+		check(t >= 0 && BodyNet.faceAt(t % 64, t / 64) == 3, "yaw 90 front");
+		o = BodyGeom.toLocal(0.1, -2, 0.1, 0, 0, 0, 0, 1, false);
+		t = BodyGeom.pick(o, new double[] {0, 1, 0});
+		check(t >= 0 && BodyNet.faceAt(t % 64, t / 64) == 5 * 6 + 1, "sole from below");
+		// 大きさ 2 倍でも胸に当たる
+		o = BodyGeom.toLocal(0, 2.2, 5, 0, 0, 0, 0, 2, false);
+		t = BodyGeom.pick(o, BodyGeom.toLocal(0, 0, -1, 0, 0, 0, 0, 2, true));
+		check(t >= 0 && BodyNet.faceAt(t % 64, t / 64) == 9, "scaled chest");
+		// 塗り残し
+		int[] px = BodyNet.blank();
+		check(Math.abs(BodyGeom.whiteRatio(px) - 1) < 1e-9, "all white");
+		for (int i = 0; i < BodyNet.N; i++) if (BodyGeom.exposed(i)) px[i] = 0xFF442C15;
+		check(BodyGeom.whiteRatio(px) == 0, "all painted");
+		h.succeed();
+	}
 }
