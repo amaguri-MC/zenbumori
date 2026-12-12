@@ -38,6 +38,7 @@ public class PaintScreen extends Screen {
 	@Override
 	protected void init() {
 		ChameleonClient.stopMoving();
+		Hints.show("paint", "マネキンを直接クリックしてぬろう。壁や家具を右クリックでその色をひろえる");
 		if (!OrbitCam.isActive()) {
 			OrbitCam.begin();
 			if (ClientPlayNetworking.canSend(ChameleonNet.Action.TYPE)) ClientPlayNetworking.send(new ChameleonNet.Action(20));
@@ -60,6 +61,10 @@ public class PaintScreen extends Screen {
 			g.fill(0, 0, 2, H, 0xC0FF3355);
 			g.fill(W - 2, 0, W, H, 0xC0FF3355);
 		}
+		// 今の目的（HUD は止めているのでここに 1 行）
+		String goal = "目的：体をまわりの色にぬって隠れよう（あと " + (int) Math.ceil(ChameleonClient.left / 20.0) + " 秒で亡霊がくる）";
+		Draw.text(g, font, goal, RAILW + 6, TOPH + 4, 0xFFFFF4E0, 0.8f);
+		Hints.draw(g, font, W, 40);
 		Hud.drawTelop(g, font, W, H);
 	}
 

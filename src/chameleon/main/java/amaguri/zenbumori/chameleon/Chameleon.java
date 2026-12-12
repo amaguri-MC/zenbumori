@@ -123,7 +123,7 @@ public final class Chameleon {
 		Director.telop(s, "かくれんぼしましょ…", GHOST_NAME + "「みつけたら……のろってあげる」", 0xD8D0FF, 80);
 		sfxAll("minecraft:entity.vex.ambient", 0.5f);
 		sfxAll("minecraft:ambient.cave", 0.8f);
-		Director.objective(s, "かくれんぼが始まる…");
+		Director.objective(s, "擬態かくれんぼ：亡霊に見つからずに隠れきろう");
 		Zenbumori.LOGGER.info("chameleon: start ({} players)", Director.party(s).size());
 	}
 
@@ -192,7 +192,7 @@ public final class Chameleon {
 		for (ServerPlayer p : Director.party(s)) addHider(p);
 		setPhase(PH_PREP);
 		Director.telop(s, "じゅんび 60びょう", "からだに色をぬって、へやにとけこもう！", 0xFFE04A, 70);
-		Director.objective(s, "からだをぬって隠れよう（G：お絵かき　V：スポイト　C：ポーズ）");
+		Director.objective(s, "体をまわりの色にぬって、部屋のどこかに隠れよう（G：お絵かき　V：色をひろう　C：ポーズ）");
 		sfxAll("minecraft:entity.player.levelup", 1.4f);
 	}
 
@@ -234,7 +234,7 @@ public final class Chameleon {
 		}
 		setPhase(PH_SEEK);
 		Director.telop(s, "もういいかい…？", GHOST_NAME + "が探しにくる！　うごかないで…", 0xFF5A6E, 70);
-		Director.objective(s, "うごかずにやりすごそう（C：ポーズを変えると目立つ）");
+		Director.objective(s, "館の亡霊に見つからないよう、うごかずにやりすごそう");
 		sfxAll("minecraft:entity.ghast.warn", 0.6f);
 		sfxAll("minecraft:entity.elder_guardian.curse", 1.2f);
 	}

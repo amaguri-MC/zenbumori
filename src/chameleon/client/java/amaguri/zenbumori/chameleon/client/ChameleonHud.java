@@ -35,6 +35,7 @@ final class ChameleonHud {
 		if (ph == Chameleon.PH_PREP) drawSpoitToast(g, font, W, H, now);
 		if (ph == Chameleon.PH_SEEK) drawMissToast(g, font, W, H, now);
 		if (ph == Chameleon.PH_RESULT) drawBoard(g, font, W, H, now);
+		if (ph != Chameleon.PH_NONE) Hints.draw(g, font, W, 72);
 		drawJumpscare(g, font, W, H, now);
 	}
 
