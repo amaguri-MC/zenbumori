@@ -1,5 +1,7 @@
 {
-	"item.zenbumori.fps_love_blaster": "ラブブラスター",
+	"item.zenbumori.fps_love_blaster": "ラブシューター",
+	"key.zenbumori.fps_special": "ラブボム（FPS 章）",
+	"key.category.zenbumori.fps": "ぜんぶもり FPS",
 	"entity.zenbumori.race_kart": "カート",
 	"entity.zenbumori.race_object": "コースの物"
 }
