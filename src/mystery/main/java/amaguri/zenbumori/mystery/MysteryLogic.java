@@ -280,6 +280,12 @@ public final class MysteryLogic implements ChapterLogic {
 
 	/** 台の上面の高さ。点がブロックの中なら上へずらし、そこから下へ最初の床を探す（埋まらない）。 */
 	static double surfaceY(ServerLevel lv, Vec3 p) {
+		return surfacePos(lv, p).y;
+	}
+
+	/** surfaceY と同じ探し方で、横にずらした場合は x・z も返す。 */
+	static Vec3 surfacePos(ServerLevel lv, Vec3 p) {
+		boolean moved = false;
 		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 		int x = (int) Math.floor(p.x), z = (int) Math.floor(p.z);
 		int y = (int) Math.floor(p.y);
@@ -291,6 +297,7 @@ public final class MysteryLogic implements ChapterLogic {
 				if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
 				if (lv.getBlockState(m.set(x + dx, y0 + dy, z + dz)).isAir() && lv.getBlockState(m.set(x + dx, y0 + dy + 1, z + dz)).isAir()) {
 					x += dx; z += dz; y = y0 + dy;
+					moved = true;
 					break search;
 				}
 			}
@@ -298,7 +305,7 @@ public final class MysteryLogic implements ChapterLogic {
 		while (guard++ < 8 && (!lv.getBlockState(m.set(x, y, z)).isAir() || !lv.getBlockState(m.set(x, y + 1, z)).isAir())) y++;
 		int lowest = y - 5;
 		while (y > lowest && lv.getBlockState(m.set(x, y - 1, z)).isAir()) y--;
-		return y;
+		return moved ? new Vec3(x + 0.5, y, z + 0.5) : new Vec3(p.x, y, p.z);
 	}
 
 	private static <T extends Entity> T spawnProp(ServerLevel lv, EntityType<T> type, CompoundTag nbt, Vec3 pos, String... tags) {
@@ -325,8 +332,8 @@ public final class MysteryLogic implements ChapterLogic {
 		ServerLevel lv = Stage.level(s);
 		if (lv == null) return;
 		for (int n = 1; n <= PROP_COUNT; n++) {
-			Vec3 p = evidencePos(s, n);
-			double y = surfaceY(lv, p) + 0.5;
+			Vec3 p = surfacePos(lv, evidencePos(s, n));
+			double y = p.y + 0.5;
 			String[] items = Evidence.PROPS[n - 1];
 			for (int k = 0; k < items.length; k++) {
 				CompoundTag nbt = new CompoundTag();
@@ -429,8 +436,9 @@ public final class MysteryLogic implements ChapterLogic {
 		}
 		mask |= bit;
 		Director.setFlag(s, FLAG_EV, mask);
-		Vec3 pos = n <= PROP_COUNT ? evidencePos(s, n) : Stage.point("mansion.body").pos();
 		ServerLevel lv = Stage.level(s);
+		Vec3 pos = n <= PROP_COUNT ? evidencePos(s, n) : Stage.point("mansion.body").pos();
+		if (lv != null && n <= PROP_COUNT) pos = surfacePos(lv, pos);
 		if (lv != null) {
 			lv.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.x, surfaceY(lv, pos) + 0.6, pos.z, 12, 0.3, 0.3, 0.3, 0.05);
 			lv.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.6f);
@@ -527,7 +535,7 @@ public final class MysteryLogic implements ChapterLogic {
 			if (lv != null) {
 				for (int n = 1; n <= PROP_COUNT; n++) {
 					if ((mask & (1 << (n - 1))) != 0) continue;
-					Vec3 p = evidencePos(s, n);
+					Vec3 p = surfacePos(lv, evidencePos(s, n));
 					lv.sendParticles(ParticleTypes.END_ROD, p.x, surfaceY(lv, p) + 0.9, p.z, 1, 0.15, 0.2, 0.15, 0.01);
 				}
 			}
