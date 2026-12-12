@@ -201,7 +201,7 @@ public final class HorrorClientInit {
 			ActorEntity a = Actors.ACTOR.create(mc.level, EntitySpawnReason.COMMAND);
 			if (a == null) return;
 			a.setId(-900000 - (int) (System.nanoTime() & 0xFFFF));
-			a.setSkin("heroine_ghost");
+			a.setSkin("ghost");
 			a.setActorPose(ActorEntity.POSE_ARMS_UP);
 			a.setNoGravity(true);
 			a.setSilent(true);
