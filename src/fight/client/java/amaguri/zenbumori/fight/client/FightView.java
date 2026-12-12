@@ -176,7 +176,15 @@ public final class FightView implements GameView {
 
 	// ---- キャラ（スキンの部位を関節で回して描く）
 
+	/** 左向き（pose.scale が負）のとき true。三角形の向きが裏返って裏面カリングで消えるので、頂点の順を入れ替えて描く。 */
+	private boolean mirrored;
+
 	private void part(GuiGraphicsExtractor g, int tint, int dx, int dy, int dw, int dh, int u, int v, int rw, int rh) {
+		if (mirrored) {
+			// 画像は同じ（dx..dx+dw に u..u+rw）で、頂点の並びだけ逆にする
+			g.blit(RenderPipelines.GUI_TEXTURED, skinTex, dx + dw, dy, (float) (u + rw), (float) v, -dw, dh, -rw, rh, 64, 64, tint);
+			return;
+		}
 		g.blit(RenderPipelines.GUI_TEXTURED, skinTex, dx, dy, (float) u, (float) v, dw, dh, rw, rh, 64, 64, tint);
 	}
 
@@ -202,6 +210,7 @@ public final class FightView implements GameView {
 	private void drawRig(GuiGraphicsExtractor g, int tint, float sx, float sy, int face, float k, float lean, float head, float an, float af,
 		float ln, float lf, float tilt) {
 		var pose = g.pose();
+		mirrored = face < 0;
 		pose.pushMatrix();
 		pose.translate(sx, sy);
 		pose.scale(face * k, k);
@@ -236,6 +245,7 @@ public final class FightView implements GameView {
 		limb(g, tint, 0, -10, -an, 40, 20, 40, 36);
 		pose.popMatrix();
 		pose.popMatrix();
+		mirrored = false;
 	}
 
 	/** 腕：肩 (px,py) を中心に ang 度回す。 */
