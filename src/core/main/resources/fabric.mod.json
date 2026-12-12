@@ -4,18 +4,34 @@
 	"version": "${version}",
 	"name": "3c_Zenbumori",
 	"description": "全部盛りカオスMAP：ファーミング→育成→告白→バトル→FPS→ホラー→推理→レース→格ゲー→弾幕。",
-	"authors": ["amaguri-MC"],
+	"authors": [
+		"amaguri-MC"
+	],
 	"license": "All-Rights-Reserved",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["amaguri.zenbumori.Zenbumori"],
-		"client": ["amaguri.zenbumori.client.ZenbumoriClient"],
+		"main": [
+			"amaguri.zenbumori.Zenbumori"
+		],
+		"client": [
+			"amaguri.zenbumori.client.ZenbumoriClient"
+		],
 		"fabric-gametest": [
-			"amaguri.zenbumori.CoreTests"
+			"amaguri.zenbumori.CoreTests",
+			"amaguri.zenbumori.farm.FarmTests",
+			"amaguri.zenbumori.fight.FightTests",
+			"amaguri.zenbumori.fps.FpsTests",
+			"amaguri.zenbumori.horror.HorrorTests",
+			"amaguri.zenbumori.ikusei.IkuseiTests",
+			"amaguri.zenbumori.mystery.MysteryTests",
+			"amaguri.zenbumori.story.StoryTests"
 		]
 	},
 	"mixins": [
-		{"config": "zenbumori.core.client.mixins.json", "environment": "client"}
+		{
+			"config": "zenbumori.core.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
