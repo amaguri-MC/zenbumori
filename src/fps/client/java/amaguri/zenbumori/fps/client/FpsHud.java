@@ -233,96 +233,84 @@ public final class FpsHud {
 	}
 
 	private static void drawHp(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
-		int x = 20;
-		int y = h - 76;
+		int pw = (int) (w * 0.18);
+		int ph = (int) (h * 0.10);
+		int x = 8;
+		int y = h - 8 - ph;
 		float ratio = Mth.clamp(hp / 100f, 0f, 1f);
 		int col = hpColor(ratio);
-		g.fillGradient(x - 10, y - 6, x + 190, y + 66, 0x00000000, 0x99000000);
-		g.fill(x - 10, y - 6, x - 7, y + 66, col);
-		Draw.text(g, font, "HP", x, y, 0xFFA0A8BC, 1.2f);
+		g.fill(x, y, x + pw, y + ph, 0x66000000);
+		g.fill(x, y, x + 2, y + ph, col);
 		boolean low = hp <= 30 && Math.sin(now / 120.0) > 0;
-		Draw.text(g, font, String.valueOf(hp), x, y + 12, low ? 0xFFFF6070 : 0xFFFFFFFF, 3.5f);
-		int bx = x;
-		int by = h - 28;
-		int bw = 170;
-		g.fill(bx - 1, by - 1, bx + bw + 1, by + 9, 0xFF05060C);
-		g.fill(bx, by, bx + bw, by + 8, 0xFF1C2030);
-		g.fill(bx, by, bx + (int) (bw * Mth.clamp(dispHp / 100f, 0f, 1f)), by + 8, 0xFFFFFFFF);
-		g.fill(bx, by, bx + (int) (bw * ratio), by + 8, col);
-		g.fill(bx, by, bx + (int) (bw * ratio), by + 3, 0x40FFFFFF);
-		for (int i = 1; i < 10; i++) g.fill(bx + bw * i / 10, by, bx + bw * i / 10 + 1, by + 8, 0x66000000);
+		String num = String.valueOf(hp);
+		Draw.text(g, font, num, x + 6, y + 2, low ? 0xFFFF6070 : 0xFFFFFFFF, 2.0f);
+		Draw.text(g, font, "HP", x + 10 + font.width(num) * 2.0f, y + 10, 0xFFB0B8CC, 0.8f);
+		int bx = x + 6;
+		int bw = pw - 12;
+		int by = y + ph - 6;
+		g.fill(bx, by, bx + bw, by + 3, 0x99101420);
+		g.fill(bx, by, bx + (int) (bw * Mth.clamp(dispHp / 100f, 0f, 1f)), by + 3, 0xCCFFFFFF);
+		g.fill(bx, by, bx + (int) (bw * ratio), by + 3, col);
 	}
 
 	private static void drawAmmo(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
-		int right = w - 20;
-		int y = h - 76;
-		g.fillGradient(right - 220, y - 6, right + 10, y + 66, 0x00000000, 0x99000000);
-		g.fill(right + 7, y - 6, right + 10, y + 66, 0xFFFF5CA8);
-		String name = "ラブブラスター";
-		Draw.text(g, font, name, right - font.width(name) * 1.2f, y, 0xFFA0A8BC, 1.2f);
+		int pw = (int) (w * 0.18);
+		int ph = (int) (h * 0.10);
+		int right = w - 8;
+		int x = right - pw;
+		int y = h - 8 - ph;
+		g.fill(x, y, right, y + ph, 0x66000000);
+		g.fill(right - 2, y, right, y + ph, 0xFFFF5CA8);
 		boolean reloading = reload >= 0;
 		boolean low = ammo <= 3 && !reloading;
-		String slash = " / ∞";
-		float sw2 = font.width(slash) * 2.0f;
 		if (reloading) {
-			String t = "リロード中…";
-			Draw.text(g, font, t, right - font.width(t) * 2.4f, y + 14, 0xFFFFD83A, 2.4f);
+			String t = "リロード中";
+			Draw.text(g, font, t, right - 8 - font.width(t) * 1.2f, y + 5, 0xFFFFD83A, 1.2f);
 		} else {
+			String slash = "/ ∞";
+			float sw2 = font.width(slash) * 0.9f;
 			String num = String.valueOf(ammo);
-			float nw = font.width(num) * 3.5f;
+			float nw = font.width(num) * 2.0f;
 			int col = low && Math.sin(now / 110.0) > 0 ? 0xFFFF6070 : 0xFFFFFFFF;
-			Draw.text(g, font, num, right - sw2 - nw, y + 12, col, 3.5f);
-			Draw.text(g, font, slash, right - sw2, y + 24, 0xFFB8BED0, 2.0f);
+			Draw.text(g, font, slash, right - 8 - sw2, y + 10, 0xFFB8BED0, 0.9f);
+			Draw.text(g, font, num, right - 12 - sw2 - nw, y + 2, col, 2.0f);
 		}
-		// 弾のメモリ
-		int pw = 7;
-		int gap = 3;
-		int total = MAG * (pw + gap) - gap;
-		int px = right - total;
-		int py = h - 28;
+		int total = pw - 14;
+		int px = x + 6;
+		int py = y + ph - 6;
+		float cell = total / (float) MAG;
 		for (int i = 0; i < MAG; i++) {
-			int x0 = px + i * (pw + gap);
+			int x0 = px + (int) (i * cell);
+			int x1 = px + (int) ((i + 1) * cell) - 1;
 			boolean filled = reloading ? i < MAG * Mth.clamp(reload, 0, 100) / 100 : i < ammo;
-			int c = filled ? (reloading ? 0xFFFFD83A : (low ? 0xFFFF4A5A : 0xFFFF7AC0)) : 0xFF262A3A;
-			g.fill(x0 - 1, py - 1, x0 + pw + 1, py + 11, 0xFF05060C);
-			g.fill(x0, py, x0 + pw, py + 10, c);
-			if (filled) g.fill(x0, py, x0 + pw, py + 3, 0x50FFFFFF);
+			int c = filled ? (reloading ? 0xFFFFD83A : (low ? 0xFFFF4A5A : 0xFFFF7AC0)) : 0x88262A3A;
+			g.fill(x0, py, x1, py + 3, c);
 		}
 	}
 
 	private static void drawBossBar(GuiGraphicsExtractor g, Font font, int w) {
 		if (bossMax <= 0) return;
-		int bw = Math.min(400, (int) (w * 0.62));
+		int bw = (int) (w * 0.5);
 		int x0 = (w - bw) / 2;
-		int y0 = 26;
-		String name = ClientState.name();
+		int y0 = 20;
 		int pc = phase >= 3 ? 0xFFFF2E4E : phase == 2 ? 0xFFFF8A3C : 0xFFFF5CA8;
-		g.fill(x0 - 6, y0 - 20, x0 + bw + 6, y0 + 22, 0x66000000);
-		Draw.text(g, font, name, x0, y0 - 17, 0xFFFFFFFF, 1.6f);
-		String ph = "フェーズ " + phase + " / 3";
-		Draw.text(g, font, ph, x0 + bw - font.width(ph) * 1.2f, y0 - 14, pc, 1.2f);
-		int bh = 10;
-		g.fill(x0 - 2, y0 - 2, x0 + bw + 2, y0 + bh + 2, 0xFF05060C);
-		g.fill(x0, y0, x0 + bw, y0 + bh, 0xFF2A1830);
+		Draw.text(g, font, ClientState.name(), x0, y0 - 11, 0xFFFFFFFF, 1.1f);
+		String ph = "フェーズ " + phase;
+		Draw.text(g, font, ph, x0 + bw - font.width(ph) * 0.9f, y0 - 10, pc, 0.9f);
+		int bh = 5;
+		g.fill(x0 - 1, y0 - 1, x0 + bw + 1, y0 + bh + 1, 0xAA05060C);
+		g.fill(x0, y0, x0 + bw, y0 + bh, 0xAA2A1830);
 		float ratio = Mth.clamp((float) bossHp / bossMax, 0f, 1f);
 		g.fill(x0, y0, x0 + (int) (bw * Mth.clamp(dispBoss, 0f, 1f)), y0 + bh, 0xFFFFD0E8);
 		g.fill(x0, y0, x0 + (int) (bw * ratio), y0 + bh, pc);
-		g.fill(x0, y0, x0 + (int) (bw * ratio), y0 + 3, 0x50FFFFFF);
-		// 3 分割の目印
-		g.fill(x0 + bw / 3 - 1, y0 - 2, x0 + bw / 3 + 1, y0 + bh + 2, 0xFF05060C);
-		g.fill(x0 + bw * 2 / 3 - 1, y0 - 2, x0 + bw * 2 / 3 + 1, y0 + bh + 2, 0xFF05060C);
-		String pct = Math.round(ratio * 100) + "%";
-		Draw.text(g, font, pct, x0 + bw - font.width(pct), y0 + bh + 5, 0xFFC8CCDC, 1.0f);
+		g.fill(x0 + bw / 3, y0, x0 + bw / 3 + 1, y0 + bh, 0xFF05060C);
+		g.fill(x0 + bw * 2 / 3, y0, x0 + bw * 2 / 3 + 1, y0 + bh, 0xFF05060C);
 	}
 
 	private static void drawKills(GuiGraphicsExtractor g, Font font, int w) {
 		String s = "撃破 " + kills;
-		float sc = 1.6f;
-		int tw = (int) (font.width(s) * sc);
-		int x = w - tw - 24;
-		g.fill(x - 8, 70, w - 12, 70 + 18, 0x88000000);
-		g.fill(w - 15, 70, w - 12, 88, 0xFFFFD83A);
-		Draw.text(g, font, s, x, 74, 0xFFFFFFFF, sc);
+		int tw = (int) (font.width(s) * 1.0f);
+		Draw.text(g, font, s, w - tw - 8, 8, 0xFFFFFFFF, 1.0f);
 	}
 
 	private static void drawDown(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
