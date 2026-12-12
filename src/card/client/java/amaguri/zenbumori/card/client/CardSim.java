@@ -16,8 +16,8 @@ import java.util.SplittableRandom;
  * args: tries=N（負けた回数）, boxes=N（拾った箱）, pack_seed=N, opened=1（再挑戦：開封をとばす）, name=（未使用・互換のため）
  */
 public final class CardSim implements GameSim {
-	public static final int PH_BOXES = 0, PH_PACKS = 1, PH_DECK = 2, PH_INTRO = 3, PH_DUEL = 4, PH_END = 5, PH_CHALLENGE = 6;
-	public static final int BOXES_T = 120, INTRO_T = 70, END_T = 110, CHALLENGE_T = 90, CHALLENGE_HOLD = 60, DECK_HOLD = 60;
+	public static final int PH_BOXES = 0, PH_PACKS = 1, PH_DECK = 2, PH_INTRO = 3, PH_DUEL = 4, PH_END = 5, PH_CHALLENGE = 6, PH_HOWTO = 7;
+	public static final int BOXES_T = 120, INTRO_T = 70, END_T = 110, CHALLENGE_T = 90, CHALLENGE_HOLD = 60, DECK_HOLD = 60, HOWTO_MIN = 20, HOWTO_SAFETY = 1200;
 	public static final int TURN_LIMIT_T = 900; // 1 ターン 45 秒
 	public static final int DUEL_LIMIT_T = 12000; // デュエル全体 10 分
 	public static final int MAX_TURNS = 50;
@@ -65,6 +65,21 @@ public final class CardSim implements GameSim {
 	public final ArrayList<Fx> fx = new ArrayList<>();
 	public String msg = "";
 	public int msgTick = -999;
+
+	// 遊び方の画面（0 = パック開封, 1 = デュエル）とその後のフェーズ
+	public int howtoKind, howtoNext;
+	// 初めての時だけ出すヒント（再挑戦では出さない）
+	public static final String[] HINTS = {
+		"手札のカードを選んで Z で出す。右下のソウル（宝石）を、カードの星の数だけ使う",
+		"召喚したターンは攻撃できない（Zz）。次のターンから攻撃できる",
+		"↑ で自分の場へ。緑の枠のモンスターを Z → 狙う相手を ←→ で選んで Z",
+		"罠は伏せておくと、相手が攻撃・召喚・魔法をした時に自動で発動する",
+		"「守護」のモンスターがいる間は、それを先に倒さないと他を狙えない",
+		"できることが無くなったら V でターン終了",
+		"相手の罠が発動！ 裏向きの伏せカードには気をつけよう",
+	};
+	public final boolean[] hintShown = new boolean[HINTS.length];
+	public int hintId = -1, hintTick = -999;
 
 	public String result = "";
 	public String endReason = "";
@@ -114,6 +129,31 @@ public final class CardSim implements GameSim {
 		}
 	}
 
+	private void howto(int kind, int next) {
+		howtoKind = kind;
+		howtoNext = next;
+		setPhase(PH_HOWTO);
+	}
+
+	private void hint(int id) {
+		if (opened || hintShown[id] || time - hintTick < 110) return;
+		hintShown[id] = true;
+		hintId = id;
+		hintTick = time;
+	}
+
+	/** 初めての場面でヒント（状態だけで決まるので観戦者も同じ）。 */
+	private void checkHints() {
+		CardEngine.Side me = e.sides[0];
+		if (e.turn == 0 && lock == 0 && pending == null) {
+			hint(0);
+			for (int i = 0; i < CardEngine.SLOTS; i++) if (e.canAttack(0, i)) hint(2);
+			for (int id : me.hand) if (CardEngine.def(id).kind() == CardEngine.TRAP) hint(3);
+			if (e.sides[1].hasGuard()) hint(4);
+			if (TURN_LIMIT_T - turnT > 80 && e.legalActions(0).isEmpty()) hint(5);
+		}
+	}
+
 	private void setPhase(int p) {
 		phase = p;
 		phaseT = 0;
@@ -147,19 +187,26 @@ public final class CardSim implements GameSim {
 		switch (phase) {
 			case PH_CHALLENGE -> {
 				// 館の亡霊の登場：3 秒は何も進まない（ツッコミしろ）
-				if (phaseT >= CHALLENGE_T || (phaseT >= CHALLENGE_HOLD && In.has(p, In.OK))) setPhase(opened ? PH_INTRO : PH_BOXES);
+				if (phaseT >= CHALLENGE_T || (phaseT >= CHALLENGE_HOLD && In.has(p, In.OK))) {
+					if (opened) howto(1, PH_INTRO);
+					else setPhase(PH_BOXES);
+				}
 			}
-			case PH_BOXES -> {
-				if (phaseT >= BOXES_T || In.has(p, In.SPECIAL)) {
-					setPhase(PH_PACKS);
+			case PH_HOWTO -> {
+				// キーで閉じる（自動では閉じない。誰も押さない時だけの安全装置で 1 分）
+				if ((phaseT >= HOWTO_MIN && (In.has(p, In.OK) || In.has(p, In.SPECIAL))) || phaseT >= HOWTO_SAFETY) {
+					setPhase(howtoNext);
 					packIdx = 0;
 					packState = 0;
 					packT = 0;
 				}
 			}
+			case PH_BOXES -> {
+				if (phaseT >= BOXES_T || In.has(p, In.SPECIAL)) howto(0, PH_PACKS);
+			}
 			case PH_PACKS -> tickPacks(p);
 			case PH_DECK -> {
-				if (phaseT > DECK_HOLD && (In.has(p, In.OK) || In.has(p, In.SPECIAL)) || phaseT >= DECK_T) setPhase(PH_INTRO);
+				if (phaseT > DECK_HOLD && (In.has(p, In.OK) || In.has(p, In.SPECIAL)) || phaseT >= DECK_T) howto(1, PH_INTRO);
 			}
 			case PH_INTRO -> {
 				if (phaseT >= INTRO_T) {
@@ -230,6 +277,7 @@ public final class CardSim implements GameSim {
 			finish(false, "時間切れ…亡霊に飲まれた");
 			return;
 		}
+		checkHints();
 		if (lock > 0 || pending != null) return;
 		if (e.turn == 0) {
 			turnT--;
@@ -307,9 +355,13 @@ public final class CardSim implements GameSim {
 			switch (v.kind()) {
 				case CardEngine.EV_TRAP_FIRE -> {
 					lock = Math.max(lock, 34);
+					if (v.side() == 1) hint(6);
 					say((v.side() == 0 ? "罠発動！「" : "相手の罠！「") + cardName(v.def()) + "」");
 				}
 				case CardEngine.EV_DEATH -> lock = Math.max(lock, 16);
+				case CardEngine.EV_SUMMON -> {
+					if (v.side() == 0 && !CardEngine.def(v.def()).haste()) hint(1);
+				}
 				case CardEngine.EV_TURN -> lock = Math.max(lock, 44);
 				case CardEngine.EV_NEGATE -> lock = Math.max(lock, 20);
 				case CardEngine.EV_BURN -> say("手札がいっぱい！「" + cardName(v.def()) + "」が燃えた");
@@ -495,6 +547,7 @@ public final class CardSim implements GameSim {
 		h = CardEngine.mix(h, (targeting ? 1 : 0) * 1000 + tgtIdx * 10 + srcIdx);
 		h = CardEngine.mix(h, lock * 10000L + turnT);
 		h = CardEngine.mix(h, result.hashCode());
+		h = CardEngine.mix(h, hintId * 100000L + hintTick);
 		return h;
 	}
 }

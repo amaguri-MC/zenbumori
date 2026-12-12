@@ -52,6 +52,7 @@ public final class CardView implements GameView {
 					Sfx.play(SoundEvents.ELDER_GUARDIAN_CURSE, 0.6f, 0.7f);
 					Sfx.play(SoundEvents.WARDEN_HEARTBEAT, 0.7f);
 				}
+				case CardSim.PH_HOWTO -> Sfx.play(SoundEvents.BOOK_PAGE_TURN, 1.0f);
 				case CardSim.PH_PACKS -> Sfx.play(SoundEvents.ENCHANTMENT_TABLE_USE, 0.8f);
 				case CardSim.PH_DECK -> Sfx.play(SoundEvents.PLAYER_LEVELUP, 0.8f);
 				case CardSim.PH_INTRO -> Sfx.play(SoundEvents.ELDER_GUARDIAN_CURSE, 0.7f, 0.6f);
@@ -63,6 +64,7 @@ public final class CardView implements GameView {
 			}
 			prevPhase = s.phase;
 		}
+		if (s.hintTick == s.time) Sfx.play(SoundEvents.NOTE_BLOCK_CHIME, 1.5f);
 		if (s.phase == CardSim.PH_BOXES) {
 			if (s.phaseT < 55 && s.phaseT % 9 == 0) Sfx.play(SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR, 1.5f + (s.phaseT % 18) * 0.02f, 0.25f);
 			if (s.phaseT == 55) Sfx.play(SoundEvents.BEACON_ACTIVATE, 1.4f);
@@ -150,6 +152,7 @@ public final class CardView implements GameView {
 		pose.scale(k, k);
 		switch (s.phase) {
 			case CardSim.PH_CHALLENGE -> renderChallenge(g);
+			case CardSim.PH_HOWTO -> renderHowto(g);
 			case CardSim.PH_BOXES -> renderBoxes(g);
 			case CardSim.PH_PACKS -> renderPacks(g);
 			case CardSim.PH_DECK -> renderDeck(g);
@@ -450,6 +453,7 @@ public final class CardView implements GameView {
 		for (int i = 0; i < rest; i++) props(g, 20 + i * 22, 214, 18, 27, 32, 0, 32, 48);
 		txt(g, "のこり " + rest + " パック", 20, 204, 0xFFB0A0C0, 0.8f);
 		ctxt(g, "パック開封  " + (s.packIdx + 1) + " / " + s.packCount, VW / 2f, 8, 0xFFE8C870, 1.3f);
+		ctxt(g, "目的：パックを開けて、デッキを強くする", VW / 2f, 22, 0xFFB0A0C0, 0.75f);
 		float cx = VW / 2f, cy = 120;
 		if (s.packState == 0) {
 			float bob = (float) Math.sin(t * 0.12) * 3;
@@ -853,6 +857,21 @@ public final class CardView implements GameView {
 			ctxt(g, str, c[0], c[1] - 6 - age * 0.8f, alpha(heal ? 0xFF70FF90 : 0xFFFF3A3A, a), 1.8f * pop);
 		}
 
+		// ---- 目的（いつも 1 行）----
+		if (s.phase == CardSim.PH_DUEL) txt(g, "目的：館の亡霊のライフを 0 にする", 6, 24, 0xFFC8B4D2, 0.7f);
+		// ---- 初めてのヒント ----
+		if (s.hintId >= 0 && t - s.hintTick < 110) {
+			float age = t - s.hintTick;
+			float a = Math.min(1, Math.min(age / 6f, (110 - age) / 10f));
+			String hs = CardSim.HINTS[s.hintId];
+			int w = (int) (font.width(hs) * 0.8f) + 30;
+			int hx = 240 - w / 2, hy = 58 - (int) ((1 - Math.min(1, age / 6f)) * 8);
+			g.fill(hx, hy, hx + w, hy + 14, alpha(0xE0101820, a));
+			outline(g, hx, hy, hx + w, hy + 14, alpha(0xFF80C8FF, a), 1);
+			txt(g, "ヒント", hx + 4, hy + 4, alpha(0xFF80C8FF, a), 0.6f);
+			txt(g, hs, hx + 24, hy + 3.5f, alpha(0xFFF0F0F0, a), 0.8f);
+		}
+
 		// ---- 伝言 ----
 		if (s.time - s.msgTick < 70 && !s.msg.isEmpty()) {
 			float a = Math.min(1, (70 - (t - s.msgTick)) / 10f);
@@ -994,6 +1013,51 @@ public final class CardView implements GameView {
 			}
 		if (a < 0.3f && art != null && def != HEROINE_CARD) sprite(g, art, x + 5, y + 12, 32, 32, (def % 8) * 48, (def / 8) * 48, 48, 48, alpha(0xFFFFFFFF, 1 - a / 0.3f));
 		glow(g, (int) (x + FW / 2), (int) (y + 29), 26, 0xC0C0FF, 1 - a);
+	}
+
+	/** 遊び方の画面（キーで閉じる。再挑戦の時は 1 行だけ）。 */
+	private void renderHowto(GuiGraphicsExtractor g) {
+		darkBg(g);
+		g.fill(0, 0, VW, VH, 0x90000000);
+		float a = ease((s.phaseT + (t - s.time)) / 8f);
+		boolean ready = s.phaseT >= CardSim.HOWTO_MIN;
+		if (s.opened) {
+			box(g, 70, 110, 340, 40);
+			ctxt(g, "再挑戦：館の亡霊のライフを 0 にすれば勝ち", 240, 118, alpha(0xFFFFF0C0, a), 1f);
+			if (ready) ctxt(g, "Z: はじめる", 240, 134, 0xFFB0A8C0, 0.8f);
+			help(g, "Z: はじめる");
+			return;
+		}
+		int x = 50, y = 26, w = 380, h = 214;
+		g.fill(x - 2, y - 2, x + w + 2, y + h + 2, GOLD);
+		g.fillGradient(x, y, x + w, y + h, 0xF0201028, 0xF00C0610);
+		ctxt(g, s.howtoKind == 0 ? "遊び方：パック開封" : "遊び方：デュエル", 240, y + 8, 0xFFE8C870, 1.4f);
+		String[][] rows = s.howtoKind == 0 ? new String[][] {
+			{"目的", "拾った箱から出たパックを開けて、デッキを強くする"},
+			{"操作", "Z: パックを開ける・カードをめくる　V: 全部まとめて開ける"},
+			{"レア度", "コモン ＜ レア（青く光る）＜ スーパーレア（金）＜ 呪いレア（赤黒）"},
+			{"デッキ", "基本のカードと開けたカードから、強い 20 枚が自動で選ばれる"},
+			{"コツ", "館で箱をたくさん拾っているほど、パックが増えて強くなる"},
+		} : new String[][] {
+			{"目的", "館の亡霊のライフを 0 にすれば勝ち。自分のライフが 0 で負け"},
+			{"操作", "←→: 選ぶ　↑↓: 手札／自分の場／相手　Z: 決定　X: 取消"},
+			{"", "V: ターン終了（1 ターン 45 秒まで）"},
+			{"ソウル", "毎ターン 1 つ増える（最大 10）。カードの星の数だけ使う"},
+			{"モンスター", "場に出して戦う。出したターンは攻撃できない"},
+			{"魔法・罠", "魔法はすぐ効く。罠は伏せておくと相手の行動で発動"},
+			{"守護", "守護のモンスターがいる間は、それを先に倒す"},
+			{"コツ", "相打ちで相手の場を減らし、空いたら本体を狙おう"},
+		};
+		for (int i = 0; i < rows.length; i++) {
+			float ry = y + 30 + i * (s.howtoKind == 0 ? 26 : 20);
+			if (!rows[i][0].isEmpty()) {
+				g.fill(x + 10, (int) ry - 2, x + 70, (int) ry + 10, 0xFF3A1A40);
+				ctxt(g, rows[i][0], x + 40, ry, 0xFFE8C870, 0.8f);
+			}
+			txt(g, rows[i][1], x + 78, ry, alpha(0xFFECE6F0, a), 0.85f);
+		}
+		if (ready) ctxt(g, "Z: わかった！", 240, y + h - 14, 0xFFFFF0C0, 1f);
+		help(g, "Z: 閉じる");
 	}
 
 	/** 館の亡霊の登場（3 秒は止める）。 */
