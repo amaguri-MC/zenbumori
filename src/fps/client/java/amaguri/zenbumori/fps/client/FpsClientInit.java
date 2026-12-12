@@ -3,6 +3,11 @@ package amaguri.zenbumori.fps.client;
 import amaguri.zenbumori.Zenbumori;
 import amaguri.zenbumori.client.ClientEffects;
 import amaguri.zenbumori.client.ClientState;
+import amaguri.zenbumori.fps.FpsSpecialPayload;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.KeyMapping;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -19,6 +24,13 @@ public final class FpsClientInit {
 	/** 章に入る前のカメラ（FPS の間だけ一人称に固定し、出たら戻す）。 */
 	private static CameraType previousCamera = null;
 
+	private static KeyMapping specialKey;
+
+	/** スペシャルのキーの名前（HUD に出す）。 */
+	static String specialKeyName() {
+		return specialKey == null ? "R" : specialKey.getTranslatedKeyMessage().getString();
+	}
+
 	/** FPS 章の間か。 */
 	public static boolean active() {
 		return "FPS".equals(ClientState.chapter);
@@ -29,6 +41,9 @@ public final class FpsClientInit {
 		ClientEffects.register("fps.curse", a -> FpsFx.startCurse());
 		ClientEffects.register("fps.hud", FpsHud::onHud);
 		ClientEffects.register("fps.shot", a -> FpsHud.onShot());
+		ClientEffects.register("fps.bomb", a -> FpsHud.onBomb());
+		KeyMapping.Category category = KeyMapping.Category.register(Zenbumori.id("fps"));
+		specialKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.zenbumori.fps_special", InputConstants.KEY_R, category));
 		ClientEffects.register("fps.hit", FpsHud::onHit);
 		ClientEffects.register("fps.hurt", FpsHud::onHurt);
 		ClientEffects.register("fps.reset", a -> {
@@ -67,8 +82,12 @@ public final class FpsClientInit {
 		}
 		if (active()) {
 			if (previousCamera == null) previousCamera = mc.options.getCameraType();
-			if (mc.options.getCameraType() != CameraType.FIRST_PERSON) mc.options.setCameraType(CameraType.FIRST_PERSON);
+			// 三人称の後ろ視点に固定（画面中央が照準）
+			if (mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			FpsHud.tick(mc);
+			float pitch = FpsFx.lookPitch(mc.player.getXRot());
+			if (!Float.isNaN(pitch)) mc.player.setXRot(pitch);
+			while (specialKey.consumeClick()) ClientPlayNetworking.send(new FpsSpecialPayload());
 		} else {
 			restoreCamera(mc);
 		}

@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -33,9 +34,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
- * FPS 章の本体（サーバー）。ジゲンシンカ演出 → ボス戦 → 撃破（スロー）→ 呪い演出 → HORROR。
+ * FPS 章の本体（サーバー）。インクを塗る TPS シューター。
+ * ジゲンシンカ演出（約 9.5 秒）→ ボス戦（塗り合い）→ 撃破（スロー）→ 呪い演出 → HORROR。
  * 状態は static（章は 1 つしか同時に動かない）。enter で作り直し、exit で全部片付ける。
  */
 public final class FpsGame {
@@ -45,17 +48,19 @@ public final class FpsGame {
 	enum Step { JIGEN, FIGHT, DYING, CURSE }
 
 	/** ボスの動き。 */
-	enum Move { HOVER, TELE, DASH, RECOVER }
+	enum Move { HOVER, TELE, DASH, RECOVER, SHOCK }
 
 	static final class PS {
 		int hp = FpsMath.PLAYER_MAX_HP;
-		int ammo = FpsMath.MAG;
+		double tank = FpsMath.TANK_MAX;
+		double special = 0;
 		int kills = 0;
-		long reloadEnd = 0;
 		long nextShot = 0;
+		long lastFire = -1000;
 		long downUntil = 0;
 		long invulnUntil = 0;
 		long lastHurt = -1000;
+		boolean squid = false;
 		Vec3 freeze = null;
 
 		boolean down(long now) {
@@ -63,25 +68,42 @@ public final class FpsGame {
 		}
 	}
 
-	static final class Heart {
+	/** 飛んでいるインク（プレイヤーの弾か、ボスの塊）。 */
+	static final class Ink {
 		Vec3 pos;
-		final Vec3 vel;
+		Vec3 vel;
+		final boolean boss;
+		final UUID owner;
+		final double gravity;
+		final int life;
+		final double radius;
 		int age = 0;
 
-		Heart(Vec3 pos, Vec3 vel) {
+		Ink(Vec3 pos, Vec3 vel, boolean boss, UUID owner, double gravity, int life, double radius) {
 			this.pos = pos;
 			this.vel = vel;
+			this.boss = boss;
+			this.owner = owner;
+			this.gravity = gravity;
+			this.life = life;
+			this.radius = radius;
 		}
 	}
 
+	/** 雨のしずく（落ちる場所と時刻）。 */
+	record Drop(Vec3 pos, long at) {}
+
 	static final String CURSE_LINE = "このままで済むと思わないことね…呪ってやる…！！";
-	static final int JIGEN_TICKS = 60;
+	static final int JIGEN_TICKS = 190;
 	static final int DYING_TICKS = 110;
 	static final int CURSE_TICKS = 46;
 	static final int DASH_TELE_TICKS = 30;
 	static final int DASH_RECOVER_TICKS = 25;
 	static final double DASH_SPEED = 1.2;
-	static final double ARENA_HALF = 26.0;
+	static final double ARENA_HALF = 36.0;
+	static final double SHOT_SPEED = 2.0;
+	static final int SHOT_LIFE = 15;
+	static final double SHOT_RADIUS = 1.7;
 
 	private static boolean active = false;
 	private static MinecraftServer server;
@@ -96,6 +118,7 @@ public final class FpsGame {
 	private static int wpIndex = 0;
 
 	private static ActorEntity boss = null;
+	private static double bossHpF = 0;
 	private static int bossHp = 0;
 	private static int bossMax = 0;
 	private static int lastPhase = 1;
@@ -108,9 +131,12 @@ public final class FpsGame {
 	private static double dashLen = 0;
 	private static double recoverFromY = 0;
 	private static final Set<UUID> DASH_HIT = new HashSet<>();
+	private static final Set<UUID> SHOCK_HIT = new HashSet<>();
+	private static Vec3 shockCenter = Vec3.ZERO;
 
 	private static final Map<UUID, PS> PLAYERS = new HashMap<>();
-	private static final List<Heart> HEARTS = new ArrayList<>();
+	private static final List<Ink> INKS = new ArrayList<>();
+	private static final List<Drop> DROPS = new ArrayList<>();
 	private static final List<ActorEntity> CLONES = new ArrayList<>();
 	private static final Map<UUID, Integer> CLONE_HP = new HashMap<>();
 	private static final Map<UUID, Long> CLONE_BORN = new HashMap<>();
@@ -161,7 +187,7 @@ public final class FpsGame {
 		WAYPOINTS.clear();
 		for (Stage.Point c : Stage.points("arena.cover")) {
 			// 遠すぎる点（地点データの間違い）は無視
-			if (Math.abs(c.pos().x - center.x) <= ARENA_HALF + 4 && Math.abs(c.pos().z - center.z) <= ARENA_HALF + 4) {
+			if (Math.abs(c.pos().x - center.x) <= ARENA_HALF && Math.abs(c.pos().z - center.z) <= ARENA_HALF) {
 				WAYPOINTS.add(new Vec3(c.pos().x, hoverY, c.pos().z));
 			}
 		}
@@ -172,6 +198,7 @@ public final class FpsGame {
 				WAYPOINTS.add(new Vec3(center.x + Math.cos(a) * 12, hoverY, center.z + Math.sin(a) * 12));
 			}
 		}
+		FpsPaint.init(level, (int) Math.floor(groundY) - 1, center.x, center.z, 50);
 
 		Director.setGameModeAll(s, GameType.ADVENTURE);
 		Stage.tpAll(s, "arena.spawn");
@@ -194,11 +221,18 @@ public final class FpsGame {
 		} catch (RuntimeException e) {
 			Zenbumori.LOGGER.warn("fps: removeTag failed", e);
 		}
+		try {
+			FpsPaint.restore(Stage.level(s));
+		} catch (RuntimeException e) {
+			Zenbumori.LOGGER.warn("fps: paint restore failed", e);
+		}
 		for (ServerPlayer p : Director.party(s)) {
 			removeWeapon(p);
 			p.getAbilities().invulnerable = false;
 			p.onUpdateAbilities();
 			p.removeEffect(MobEffects.SLOWNESS);
+			p.removeEffect(MobEffects.INVISIBILITY);
+			p.removeEffect(MobEffects.SPEED);
 			Director.effect(p, "fps.reset", "");
 		}
 		Director.objective(s, "");
@@ -209,6 +243,7 @@ public final class FpsGame {
 
 	private static void clearState() {
 		boss = null;
+		bossHpF = 0;
 		bossHp = 0;
 		bossMax = 0;
 		lastPhase = 1;
@@ -217,12 +252,15 @@ public final class FpsGame {
 		nextAttack = 0;
 		wpIndex = 0;
 		DASH_HIT.clear();
+		SHOCK_HIT.clear();
 		PLAYERS.clear();
-		HEARTS.clear();
+		INKS.clear();
+		DROPS.clear();
 		CLONES.clear();
 		CLONE_HP.clear();
 		CLONE_BORN.clear();
 		WAYPOINTS.clear();
+		FpsPaint.reset();
 	}
 
 	private static PS ps(ServerPlayer p) {
@@ -232,8 +270,7 @@ public final class FpsGame {
 	private static void setup(ServerPlayer p) {
 		PS ps = ps(p);
 		ps.hp = FpsMath.PLAYER_MAX_HP;
-		ps.ammo = FpsMath.MAG;
-		ps.reloadEnd = 0;
+		ps.tank = FpsMath.TANK_MAX;
 		ps.downUntil = 0;
 		ps.freeze = null;
 		p.getAbilities().invulnerable = true;
@@ -285,101 +322,165 @@ public final class FpsGame {
 		if (!active || step != Step.FIGHT || level == null || p.level() != level) return;
 		PS ps = ps(p);
 		long now = now();
-		if (ps.down(now) || now < ps.nextShot || ps.reloadEnd > 0) return;
-		if (ps.ammo <= 0) {
-			startReload(p, ps, now);
+		if (ps.down(now) || ps.squid || now < ps.nextShot) return;
+		if (ps.tank < FpsMath.INK_COST) {
+			if (now % 10 == 0) level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 0.5f, 1.4f);
 			return;
 		}
 		ps.nextShot = now + FpsMath.FIRE_INTERVAL;
-		ps.ammo--;
+		ps.tank -= FpsMath.INK_COST;
+		ps.lastFire = now;
 
 		Vec3 eye = p.getEyePosition();
-		Vec3 dir = p.getLookAngle().normalize();
-		double range = 70.0;
-		Vec3 far = eye.add(dir.scale(range));
-		BlockHitResult br = level.clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-		double blockDist = br.getType() == HitResult.Type.MISS ? range : br.getLocation().distanceTo(eye);
-
-		double bestT = blockDist;
-		ActorEntity bestClone = null;
-		boolean bestBoss = false;
-		boolean head = false;
-		ActorEntity b = bossEntity();
-		if (b != null && bossHp > 0) {
-			double x0 = b.getX() - FpsMath.BOSS_HALF_WIDTH;
-			double y0 = b.getY();
-			double z0 = b.getZ() - FpsMath.BOSS_HALF_WIDTH;
-			double t = FpsMath.rayBox(eye.x, eye.y, eye.z, dir.x, dir.y, dir.z,
-				x0, y0, z0, x0 + FpsMath.BOSS_HALF_WIDTH * 2, y0 + FpsMath.BOSS_HEIGHT, z0 + FpsMath.BOSS_HALF_WIDTH * 2, bestT);
-			if (t >= 0 && t < bestT) {
-				bestT = t;
-				bestBoss = true;
-				head = FpsMath.isHead(eye.y + dir.y * t, y0, y0 + FpsMath.BOSS_HEIGHT);
-			}
-		}
-		for (ActorEntity c : CLONES) {
-			if (c.isRemoved()) continue;
-			AABB bb = c.getBoundingBox().inflate(0.25);
-			double t = FpsMath.rayBox(eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, bestT);
-			if (t >= 0 && t < bestT) {
-				bestT = t;
-				bestClone = c;
-				bestBoss = false;
-				head = FpsMath.isHead(eye.y + dir.y * t, bb.minY, bb.maxY);
-			}
-		}
-
-		Vec3 end = eye.add(dir.scale(bestT));
-		// 弾の線（銃口から着弾点まで）
-		Vec3 right = new Vec3(-dir.z, 0, dir.x);
-		if (right.lengthSqr() > 1e-6) right = right.normalize();
-		Vec3 muzzle = eye.add(dir.scale(0.9)).add(right.scale(0.28)).add(0, -0.24, 0);
-		beam(muzzle, end);
-		level.sendParticles(ParticleTypes.END_ROD, muzzle.x, muzzle.y, muzzle.z, 2, 0.04, 0.04, 0.04, 0.01);
-		level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.NOTE_BLOCK_PLING, SoundSource.PLAYERS, 0.55f, 1.9f);
-		level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.FIREWORK_ROCKET_SHOOT, SoundSource.PLAYERS, 0.35f, 1.7f);
+		Vec3 look = p.getLookAngle().normalize();
+		Random rnd = new Random(now * 31 + p.getUUID().hashCode());
+		Vec3 dir = look.add((rnd.nextDouble() - 0.5) * 0.05, (rnd.nextDouble() - 0.5) * 0.05, (rnd.nextDouble() - 0.5) * 0.05).normalize();
+		Vec3 origin = eye.add(dir.scale(0.8)).add(0, -0.15, 0);
+		INKS.add(new Ink(origin, dir.scale(SHOT_SPEED), false, p.getUUID(), 0.0, SHOT_LIFE, SHOT_RADIUS));
+		level.sendParticles(ParticleTypes.END_ROD, origin.x, origin.y, origin.z, 1, 0.03, 0.03, 0.03, 0.01);
+		level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.NOTE_BLOCK_PLING, SoundSource.PLAYERS, 0.35f, 1.7f);
+		level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.AXOLOTL_SPLASH, SoundSource.PLAYERS, 0.5f, 1.6f);
 		Director.effect(p, "fps.shot", "");
+	}
 
-		int dmg = FpsMath.shotDamage(head);
-		if (bestBoss) {
-			bossHp = Math.max(0, bossHp - dmg);
-			level.sendParticles(ParticleTypes.HEART, end.x, end.y, end.z, 2, 0.3, 0.3, 0.3, 0.0);
-			level.sendParticles(ParticleTypes.CRIT, end.x, end.y, end.z, head ? 8 : 3, 0.25, 0.25, 0.25, 0.1);
-			Director.effect(p, "fps.hit", head ? "2" : "1");
-		} else if (bestClone != null) {
-			int hp = CLONE_HP.getOrDefault(bestClone.getUUID(), FpsMath.CLONE_HP) - dmg;
-			level.sendParticles(ParticleTypes.CRIT, end.x, end.y, end.z, 4, 0.2, 0.2, 0.2, 0.1);
-			if (hp <= 0) {
-				killClone(bestClone);
-				ps.kills++;
-				Director.effect(p, "fps.hit", "3");
+	private static ServerPlayer playerBy(UUID id) {
+		return server == null ? null : server.getPlayerList().getPlayer(id);
+	}
+
+	private static void gain(ServerPlayer p, int cells) {
+		if (p == null || cells <= 0) return;
+		PS ps = ps(p);
+		ps.special = Math.min(FpsMath.SPECIAL_MAX, ps.special + cells * FpsMath.SPECIAL_PER_CELL);
+	}
+
+	static void damageBoss(double amount) {
+		bossHpF = Math.max(0, bossHpF - amount);
+		bossHp = (int) Math.ceil(bossHpF);
+	}
+
+	private static void tickInks(List<ServerPlayer> targets) {
+		DustParticleOptions pinkDust = new DustParticleOptions(0xFF5CA8, 1.3f);
+		DustParticleOptions purpleDust = new DustParticleOptions(0x8A3CD8, 1.5f);
+		Iterator<Ink> it = INKS.iterator();
+		while (it.hasNext()) {
+			Ink k = it.next();
+			Vec3 a = k.pos;
+			Vec3 b = a.add(k.vel);
+			double segLen = k.vel.length();
+			Vec3 dirN = k.vel.normalize();
+			BlockHitResult br = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+			boolean blockHit = br.getType() != HitResult.Type.MISS;
+			double best = blockHit ? br.getLocation().distanceTo(a) : segLen + 0.01;
+			int what = 0; // 1=ボス 2=分身 3=プレイヤー
+			ActorEntity hitClone = null;
+			ServerPlayer hitPlayer = null;
+			boolean head = false;
+			if (!k.boss) {
+				ActorEntity bs = bossEntity();
+				if (bs != null && bossHp > 0 && step == Step.FIGHT) {
+					double x0 = bs.getX() - FpsMath.BOSS_HALF_WIDTH;
+					double y0 = bs.getY();
+					double z0 = bs.getZ() - FpsMath.BOSS_HALF_WIDTH;
+					double t = FpsMath.rayBox(a.x, a.y, a.z, dirN.x, dirN.y, dirN.z, x0, y0, z0,
+						x0 + FpsMath.BOSS_HALF_WIDTH * 2, y0 + FpsMath.BOSS_HEIGHT, z0 + FpsMath.BOSS_HALF_WIDTH * 2, best);
+					if (t >= 0 && t < best) {
+						best = t;
+						what = 1;
+						head = FpsMath.isHead(a.y + dirN.y * t, y0, y0 + FpsMath.BOSS_HEIGHT);
+					}
+				}
+				for (ActorEntity c : CLONES) {
+					if (c.isRemoved()) continue;
+					AABB bb = c.getBoundingBox().inflate(0.3);
+					double t = FpsMath.rayBox(a.x, a.y, a.z, dirN.x, dirN.y, dirN.z, bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, best);
+					if (t >= 0 && t < best) {
+						best = t;
+						what = 2;
+						hitClone = c;
+					}
+				}
 			} else {
-				CLONE_HP.put(bestClone.getUUID(), hp);
-				Director.effect(p, "fps.hit", head ? "2" : "1");
+				for (ServerPlayer p : targets) {
+					AABB bb = p.getBoundingBox().inflate(0.35);
+					double t = FpsMath.rayBox(a.x, a.y, a.z, dirN.x, dirN.y, dirN.z, bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, best);
+					if (t >= 0 && t < best) {
+						best = t;
+						what = 3;
+						hitPlayer = p;
+					}
+				}
 			}
-		} else if (br.getType() != HitResult.Type.MISS) {
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, end.x, end.y, end.z, 3, 0.1, 0.1, 0.1, 0.05);
+			Vec3 hitPos = a.add(dirN.scale(Math.min(best, segLen)));
+			boolean remove = false;
+			if (what == 1) {
+				ServerPlayer sh = playerBy(k.owner);
+				double dmg = FpsMath.damageMul(FpsPaint.pinkRatio()) * (head ? 1.5 : 1.0);
+				damageBoss(dmg);
+				level.sendParticles(pinkDust, hitPos.x, hitPos.y, hitPos.z, 6, 0.3, 0.3, 0.3, 0.0);
+				level.sendParticles(ParticleTypes.HEART, hitPos.x, hitPos.y, hitPos.z, 1, 0.2, 0.2, 0.2, 0.0);
+				if (sh != null) Director.effect(sh, "fps.hit", head ? "2" : "1");
+				remove = true;
+			} else if (what == 2 && hitClone != null) {
+				ServerPlayer sh = playerBy(k.owner);
+				int hp = CLONE_HP.getOrDefault(hitClone.getUUID(), FpsMath.CLONE_HP) - 1;
+				level.sendParticles(pinkDust, hitPos.x, hitPos.y, hitPos.z, 6, 0.25, 0.25, 0.25, 0.0);
+				if (hp <= 0) {
+					Vec3 cp = hitClone.position();
+					killClone(hitClone);
+					gain(sh, FpsPaint.splat(level, new Vec3(cp.x, groundY - 0.3, cp.z), 3.8, FpsPaint.PINK));
+					if (sh != null) {
+						ps(sh).kills++;
+						Director.effect(sh, "fps.hit", "3");
+					}
+				} else {
+					CLONE_HP.put(hitClone.getUUID(), hp);
+					if (sh != null) Director.effect(sh, "fps.hit", "1");
+				}
+				remove = true;
+			} else if (what == 3 && hitPlayer != null) {
+				explodeBlob(k, hitPos, targets);
+				remove = true;
+			} else if (blockHit) {
+				Vec3 into = br.getLocation().add(dirN.scale(0.25));
+				if (k.boss) {
+					explodeBlob(k, into, targets);
+				} else {
+					int cells = FpsPaint.splat(level, into, k.radius, FpsPaint.PINK);
+					gain(playerBy(k.owner), cells);
+					level.sendParticles(pinkDust, br.getLocation().x, br.getLocation().y, br.getLocation().z, 5, 0.4, 0.2, 0.4, 0.0);
+				}
+				remove = true;
+			}
+			k.age++;
+			if (!remove && k.age > k.life) {
+				if (k.boss) explodeBlob(k, b, targets);
+				remove = true;
+			}
+			if (remove) {
+				it.remove();
+				continue;
+			}
+			k.pos = b;
+			k.vel = new Vec3(k.vel.x, k.vel.y - k.gravity, k.vel.z);
+			if (k.boss) {
+				level.sendParticles(purpleDust, b.x, b.y, b.z, 3, 0.2, 0.2, 0.2, 0.0);
+			} else {
+				level.sendParticles(pinkDust, b.x, b.y, b.z, 1, 0.04, 0.04, 0.04, 0.0);
+			}
 		}
-		if (ps.ammo <= 0) startReload(p, ps, now);
-		sendHud(p, ps, now);
 	}
 
-	private static void beam(Vec3 from, Vec3 to) {
-		Vec3 d = to.subtract(from);
-		double len = Math.min(d.length(), 40.0);
-		if (len < 1.0) return;
-		Vec3 u = d.normalize();
-		DustParticleOptions dust = new DustParticleOptions(0xFF7AC8, 0.9f);
-		for (double t = 1.0; t < len; t += 2.0) {
-			Vec3 q = from.add(u.scale(t));
-			level.sendParticles(dust, q.x, q.y, q.z, 1, 0, 0, 0, 0);
+	/** ボスの塊がはじける：紫に塗って、近くのプレイヤーにダメージ。 */
+	private static void explodeBlob(Ink k, Vec3 at, List<ServerPlayer> targets) {
+		FpsPaint.splat(level, at, k.radius, FpsPaint.PURPLE);
+		level.sendParticles(new DustParticleOptions(0x8A3CD8, 2.0f), at.x, at.y, at.z, 14, 0.8, 0.4, 0.8, 0.0);
+		level.playSound(null, at.x, at.y, at.z, SoundEvents.SLIME_BLOCK_BREAK, SoundSource.HOSTILE, 1.2f, 0.7f);
+		for (ServerPlayer p : targets) {
+			if (p.position().distanceTo(at) < k.radius + 0.6) {
+				int dmg = ps(p).squid ? FpsMath.INK_DAMAGE / 2 : FpsMath.INK_DAMAGE;
+				hurt(p, dmg, at);
+			}
 		}
-	}
-
-	private static void startReload(ServerPlayer p, PS ps, long now) {
-		if (ps.reloadEnd > 0) return;
-		ps.reloadEnd = now + FpsMath.RELOAD_TICKS;
-		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CROSSBOW_LOADING_START, SoundSource.PLAYERS, 0.8f, 1.2f);
 	}
 
 	private static void killClone(ActorEntity c) {
@@ -388,6 +489,43 @@ public final class FpsGame {
 		CLONE_HP.remove(c.getUUID());
 		CLONE_BORN.remove(c.getUUID());
 		c.discard();
+	}
+
+	// ---------- スペシャル（ラブボム） ----------
+
+	static void special(ServerPlayer p) {
+		if (!active || step != Step.FIGHT || level == null || p.level() != level) return;
+		PS ps = ps(p);
+		long now = now();
+		if (ps.down(now) || ps.special < FpsMath.SPECIAL_MAX) return;
+		ps.special = 0;
+		Vec3 at = new Vec3(p.getX(), p.getY() - 0.3, p.getZ());
+		FpsPaint.splat(level, at, FpsMath.BOMB_RADIUS, FpsPaint.PINK);
+		DustParticleOptions dust = new DustParticleOptions(0xFF5CA8, 2.2f);
+		for (double r = 1; r <= FpsMath.BOMB_RADIUS + 1; r += 1.5) {
+			for (int i = 0; i < 24; i++) {
+				double ang = Math.PI * 2 * i / 24;
+				level.sendParticles(dust, p.getX() + Math.cos(ang) * r, p.getY() + 0.4, p.getZ() + Math.sin(ang) * r, 1, 0, 0, 0, 0);
+			}
+		}
+		level.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.5, p.getZ(), 30, 3.0, 1.0, 3.0, 0.0);
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.2f, 1.5f);
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.2f);
+		ActorEntity bs = bossEntity();
+		if (bs != null && bossHp > 0) {
+			double near = bs.position().distanceTo(p.position()) < 30 ? 1.0 : 0.6;
+			damageBoss(bossMax * FpsMath.BOMB_BOSS_RATE * near);
+		}
+		for (ActorEntity c : new ArrayList<>(CLONES)) {
+			if (!c.isRemoved() && c.position().distanceTo(p.position()) < FpsMath.BOMB_RADIUS + 2) {
+				killClone(c);
+				ps.kills++;
+			}
+		}
+		CLONES.removeIf(c -> c.isRemoved());
+		INKS.removeIf(k -> k.boss && k.pos.distanceTo(p.position()) < FpsMath.BOMB_RADIUS + 3);
+		Director.effect(p, "fps.bomb", "");
+		Director.effect(p, "fps.hit", "3");
 	}
 
 	// ---------- 毎 tick ----------
@@ -435,18 +573,32 @@ public final class FpsGame {
 			}
 		}
 
-		if (p.getY() < groundY - 15) {
-			Stage.tp(p, "arena.spawn");
+		if (p.getY() < groundY - 15) Stage.tp(p, "arena.spawn");
+		if (ps.downUntil > 0 && now >= ps.downUntil) revive(p, ps, now);
+
+		// せんこうモード：しゃがみ + 自分の色の上
+		byte under = FpsPaint.under(p.getX(), p.getY(), p.getZ());
+		boolean squid = step == Step.FIGHT && !ps.down(now) && p.isShiftKeyDown() && under == FpsPaint.PINK;
+		if (squid) {
+			p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 6, 0, false, false, false));
+			p.addEffect(new MobEffectInstance(MobEffects.SPEED, 6, 2, false, false, false));
+			level.sendParticles(new DustParticleOptions(0xFF5CA8, 1.6f), p.getX(), p.getY() + 0.25, p.getZ(), 4, 0.22, 0.08, 0.22, 0.0);
+			ps.tank = Math.min(FpsMath.TANK_MAX, ps.tank + FpsMath.INK_REGEN_SQUID);
+		} else {
+			if (ps.squid) {
+				p.removeEffect(MobEffects.INVISIBILITY);
+				p.removeEffect(MobEffects.SPEED);
+			}
+			if (now - ps.lastFire > 12) ps.tank = Math.min(FpsMath.TANK_MAX, ps.tank + FpsMath.INK_REGEN);
+		}
+		ps.squid = squid;
+
+		// 相手の色の上：遅くなって少しずつダメージ
+		if (step == Step.FIGHT && under == FpsPaint.PURPLE && !ps.down(now)) {
+			p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 8, 1, false, false, false));
+			if (now % 10 == 0) chip(p, ps, 2, now);
 		}
 
-		if (ps.downUntil > 0 && now >= ps.downUntil) {
-			revive(p, ps, now);
-		}
-		if (ps.reloadEnd > 0 && now >= ps.reloadEnd) {
-			ps.reloadEnd = 0;
-			ps.ammo = FpsMath.MAG;
-			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CROSSBOW_LOADING_END, SoundSource.PLAYERS, 0.8f, 1.3f);
-		}
 		if (!ps.down(now) && ps.hp < FpsMath.PLAYER_MAX_HP && now - ps.lastHurt > 80 && now % 10 == 0) {
 			ps.hp = Math.min(FpsMath.PLAYER_MAX_HP, ps.hp + 1);
 		}
@@ -454,10 +606,11 @@ public final class FpsGame {
 	}
 
 	private static void sendHud(ServerPlayer p, PS ps, long now) {
-		int reload = ps.reloadEnd > 0 ? (int) (100 - Math.max(0, ps.reloadEnd - now) * 100 / FpsMath.RELOAD_TICKS) : -1;
 		int down = ps.down(now) ? (int) (ps.downUntil - now) : 0;
-		String s = ps.hp + "," + ps.ammo + "," + reload + "," + bossHp + "," + bossMax + "," + FpsMath.phase(bossHp, bossMax)
-			+ "," + ps.kills + "," + down + "," + step.ordinal();
+		String s = ps.hp + "," + (int) Math.round(ps.tank) + "," + down + "," + bossHp + "," + bossMax + ","
+			+ FpsMath.phase(bossHp, bossMax) + "," + ps.kills + "," + (int) Math.floor(ps.special) + ","
+			+ (int) Math.round(FpsPaint.pinkRatio() * 1000) + "," + (int) Math.round(FpsPaint.purpleRatio() * 1000) + ","
+			+ step.ordinal() + "," + (ps.squid ? 1 : 0);
 		Director.effect(p, "fps.hud", s);
 	}
 
@@ -473,19 +626,30 @@ public final class FpsGame {
 		Vec3 d = from.subtract(p.position());
 		Director.effect(p, "fps.hurt", String.format(java.util.Locale.ROOT, "%.2f,%.2f", d.x, d.z));
 		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_HURT, SoundSource.PLAYERS, 1.0f, 1.0f);
-		if (ps.hp <= 0) {
-			ps.downUntil = now + FpsMath.DOWN_TICKS;
-			ps.reloadEnd = 0;
-			p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, FpsMath.DOWN_TICKS + 5, 9, false, false, false));
-			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 0.6f);
-		}
+		if (ps.hp <= 0) knockDown(p, ps, now);
 		sendHud(p, ps, now);
+	}
+
+	/** 紫の床のじわじわダメージ（無敵時間なし・矢印も出さない）。 */
+	private static void chip(ServerPlayer p, PS ps, int amount, long now) {
+		if (ps.down(now)) return;
+		ps.hp = Math.max(0, ps.hp - amount);
+		ps.lastHurt = now;
+		if (ps.hp <= 0) knockDown(p, ps, now);
+	}
+
+	private static void knockDown(ServerPlayer p, PS ps, long now) {
+		ps.downUntil = now + FpsMath.DOWN_TICKS;
+		ps.squid = false;
+		p.removeEffect(MobEffects.INVISIBILITY);
+		p.removeEffect(MobEffects.SPEED);
+		p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, FpsMath.DOWN_TICKS + 5, 9, false, false, false));
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6f, 0.6f);
 	}
 
 	private static void revive(ServerPlayer p, PS ps, long now) {
 		ps.hp = FpsMath.PLAYER_MAX_HP;
-		ps.ammo = FpsMath.MAG;
-		ps.reloadEnd = 0;
+		ps.tank = FpsMath.TANK_MAX;
 		ps.downUntil = 0;
 		ps.invulnUntil = now + FpsMath.REVIVE_GRACE;
 		p.removeEffect(MobEffects.SLOWNESS);
@@ -515,29 +679,46 @@ public final class FpsGame {
 		return best;
 	}
 
-	// ---------- JIGEN ----------
+	// ---------- JIGEN（約 9.5 秒） ----------
 
 	private static void tickJigen(MinecraftServer s, long now) {
 		long age = now - stepStart;
-		if (age == 40) spawnBoss(s);
+		if (age == 90) spawnBoss(s, groundY + 34);
+		ActorEntity b = bossEntity();
+		if (b != null && age >= 100 && age <= 170) {
+			// 空からゆっくり降りてきて着地
+			double p = (age - 100) / 70.0;
+			double e = 1 - Math.pow(1 - p, 2);
+			double y = (groundY + 34) + (groundY + 0.2 - (groundY + 34)) * e;
+			b.setPos(b.getX(), y, b.getZ());
+			b.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+			face(b, 0, 1);
+			if (age % 4 == 0) level.sendParticles(ParticleTypes.CLOUD, b.getX(), y, b.getZ(), 6, 1.5, 0.3, 1.5, 0.02);
+		}
+		if (b != null && age == 170) {
+			level.sendParticles(ParticleTypes.POOF, b.getX(), groundY + 0.5, b.getZ(), 80, 4.0, 0.3, 4.0, 0.15);
+			level.sendParticles(ParticleTypes.EXPLOSION, b.getX(), groundY + 0.5, b.getZ(), 6, 3.0, 0.2, 3.0, 0.0);
+			level.playSound(null, b.getX(), groundY, b.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 3.0f, 0.5f);
+			b.say("ふふ…遊んであげる。", 60);
+		}
 		if (age >= JIGEN_TICKS) {
 			step = Step.FIGHT;
 			stepStart = now;
-			nextAttack = now + 60;
-			move = Move.HOVER;
+			nextAttack = now + 80;
+			move = Move.RECOVER;
+			moveStart = now;
+			recoverFromY = groundY + 0.25;
 			for (ServerPlayer p : Director.party(s)) {
 				p.removeEffect(MobEffects.SLOWNESS);
 				ps(p).freeze = null;
 			}
-			Director.objective(s, name() + "を倒せ！（右クリックで撃つ）");
-			Director.telop(s, "ぶっとばせ！", name() + "のハートを撃ち抜け", 0xFF5CA8, 50);
-			ActorEntity b = bossEntity();
-			if (b != null) b.say("さあ…もっと近くで見て…！", 60);
+			Director.objective(s, "ピンクで床を塗って " + name() + " を倒せ！");
+			Director.telop(s, "ぶっとばせ！", "床をピンクに塗ろう（しゃがむと自分の色に潜れる）", 0xFF5CA8, 70);
 		}
 	}
 
-	private static void spawnBoss(MinecraftServer s) {
-		ActorEntity b = Actors.spawn(level, new Vec3(center.x, hoverY, center.z), 0f, "heroine_giant", name(), "fps.boss");
+	private static void spawnBoss(MinecraftServer s, double y) {
+		ActorEntity b = Actors.spawn(level, new Vec3(center.x, y, center.z), 0f, "heroine_giant", name(), "fps.boss");
 		if (b == null) {
 			Zenbumori.LOGGER.warn("fps: boss spawn failed");
 			return;
@@ -547,9 +728,9 @@ public final class FpsGame {
 		boss = b;
 		int n = Math.max(1, s.getPlayerList().getPlayers().size());
 		bossMax = FpsMath.bossMaxHp(n);
+		bossHpF = bossMax;
 		bossHp = bossMax;
 		lastPhase = 1;
-		level.sendParticles(ParticleTypes.POOF, center.x, hoverY + 3, center.z, 40, 2.0, 3.0, 2.0, 0.1);
 	}
 
 	private static ActorEntity bossEntity() {
@@ -566,14 +747,20 @@ public final class FpsGame {
 		ActorEntity b = bossEntity();
 		if (b == null) {
 			if (bossMax == 0 || bossHp <= 0) return;
-			spawnBoss(s); // 消えてしまった場合は HP を保ったまま出し直す
+			spawnBoss(s, hoverY); // 消えてしまった場合は出し直す（HP は保つ）
+			bossHpF = bossHp = Math.max(1, bossHp);
 			return;
 		}
 		int phase = FpsMath.phase(bossHp, bossMax);
 		if (phase != lastPhase) {
 			lastPhase = phase;
-			Director.telop(s, "フェーズ " + phase, name() + "の攻撃が激しくなる！", 0xFF3B6B, 40);
-			b.say(phase == 2 ? "もっと…もっと私を見てぇ！" : "愛が…止まらないの…！！", 60);
+			if (phase == 2) {
+				Director.telop(s, "だんかい 2", name() + "が雨とぶんしんを使いはじめた！", 0xFF8A3C, 50);
+				b.say("もっと…もっと私を見てぇ！", 60);
+			} else {
+				Director.telop(s, "だんかい 3", name() + "の しょうげきは に気をつけて！（ジャンプでかわす）", 0xFF2E4E, 60);
+				b.say("愛が…止まらないの…！！", 60);
+			}
 			level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 2.0f, 1.3f);
 		}
 		List<ServerPlayer> targets = alive(players, now);
@@ -587,10 +774,12 @@ public final class FpsGame {
 			case TELE -> tickTele(b, now);
 			case DASH -> tickDash(b, targets, now);
 			case RECOVER -> tickRecover(b, phase, now);
+			case SHOCK -> tickShock(b, targets, phase, now);
 		}
-		if (target != null && move != Move.TELE && move != Move.DASH) face(b, target.getX() - b.getX(), target.getZ() - b.getZ());
+		if (target != null && (move == Move.HOVER || move == Move.RECOVER)) face(b, target.getX() - b.getX(), target.getZ() - b.getZ());
 
-		tickHearts(targets);
+		tickInks(targets);
+		tickDrops(targets, now);
 		tickClones(targets, now);
 
 		if (bossHp <= 0) startDying(s, b, now);
@@ -622,69 +811,141 @@ public final class FpsGame {
 	}
 
 	private static void startAttack(ActorEntity b, ServerPlayer target, int phase, long now) {
-		int kind = attackCount % 4; // ハート → 突進 → ハート → 分身
+		int[] pat = FpsMath.attackPattern(phase);
+		int kind = pat[attackCount % pat.length];
 		attackCount++;
 		if (kind == 3 && aliveClones() >= FpsMath.CLONES_PER_ATTACK) kind = 0;
+		long interval = FpsMath.attackInterval(phase);
 		switch (kind) {
 			case 1 -> startDash(b, target, now);
+			case 2 -> {
+				startRain(b, target, now);
+				nextAttack = now + interval;
+			}
 			case 3 -> {
 				spawnClones(b, now);
-				nextAttack = now + FpsMath.attackInterval(phase);
+				nextAttack = now + interval;
 			}
+			case 4 -> startShock(b, now);
 			default -> {
-				fireHearts(b, target, phase);
-				nextAttack = now + FpsMath.attackInterval(phase);
+				fireBlobs(b, target, phase);
+				nextAttack = now + interval;
 			}
 		}
 	}
 
-	// ----- ハート弾 -----
+	// ----- インクの塊（山なりに飛ばす） -----
 
-	private static void fireHearts(ActorEntity b, ServerPlayer target, int phase) {
+	private static void fireBlobs(ActorEntity b, ServerPlayer target, int phase) {
 		int n = FpsMath.heartCount(phase);
 		Vec3 mouth = b.position().add(0, 6.0, 0);
-		Vec3 aim = target.getEyePosition().subtract(mouth).normalize();
-		double sp = FpsMath.heartSpeed(phase);
+		double g = 0.05;
+		int T = 30;
+		Random rnd = new Random(now() * 17 + 3);
 		for (int i = 0; i < n; i++) {
-			double off = (i - (n - 1) / 2.0) * Math.toRadians(16);
-			double c = Math.cos(off);
-			double sn = Math.sin(off);
-			Vec3 dir = new Vec3(aim.x * c - aim.z * sn, aim.y, aim.x * sn + aim.z * c).normalize();
-			HEARTS.add(new Heart(mouth.add(dir.scale(1.2)), dir.scale(sp)));
+			double ox = n == 1 ? 0 : (i - (n - 1) / 2.0) * 3.5 + (rnd.nextDouble() - 0.5);
+			double oz = n == 1 ? 0 : (rnd.nextDouble() - 0.5) * 3.0;
+			Vec3 tp = new Vec3(target.getX() + ox, target.getY() + 0.3, target.getZ() + oz);
+			Vec3 d = tp.subtract(mouth);
+			double vy = (d.y + g * T * (T + 1) / 2.0) / T;
+			Vec3 vel = new Vec3(d.x / T, vy, d.z / T);
+			INKS.add(new Ink(mouth, vel, true, null, g, T + 20, 2.8));
 		}
-		b.say("ハートビーム！", 30);
-		level.playSound(null, mouth.x, mouth.y, mouth.z, SoundEvents.GHAST_SHOOT, SoundSource.HOSTILE, 2.0f, 1.6f);
+		b.say("ハートのインク、くらいなさい！", 30);
+		level.playSound(null, mouth.x, mouth.y, mouth.z, SoundEvents.GHAST_SHOOT, SoundSource.HOSTILE, 2.0f, 1.4f);
 	}
 
-	private static void tickHearts(List<ServerPlayer> targets) {
-		DustParticleOptions pink = new DustParticleOptions(0xFF5CA8, 1.6f);
-		long now = now();
-		Iterator<Heart> it = HEARTS.iterator();
+	// ----- インクの雨 -----
+
+	private static void startRain(ActorEntity b, ServerPlayer target, long now) {
+		Random rnd = new Random(now * 13 + 7);
+		for (int i = 0; i < 7; i++) {
+			double ang = rnd.nextDouble() * Math.PI * 2;
+			double r = rnd.nextDouble() * 7.0;
+			Vec3 pos = new Vec3(target.getX() + Math.cos(ang) * r, groundY + 0.2, target.getZ() + Math.sin(ang) * r);
+			DROPS.add(new Drop(pos, now + 36 + i * 5));
+		}
+		b.say("雨よ、ふれ！", 40);
+		level.playSound(null, b.getX(), b.getY() + 4, b.getZ(), SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.HOSTILE, 2.0f, 1.0f);
+	}
+
+	private static void tickDrops(List<ServerPlayer> targets, long now) {
+		DustParticleOptions purple = new DustParticleOptions(0x8A3CD8, 1.3f);
+		Iterator<Drop> it = DROPS.iterator();
 		while (it.hasNext()) {
-			Heart h = it.next();
-			h.pos = h.pos.add(h.vel);
-			h.age++;
-			boolean remove = h.age > 160;
-			if (!remove && !level.getBlockState(BlockPos.containing(h.pos.x, h.pos.y, h.pos.z)).isAir()) {
-				level.sendParticles(ParticleTypes.HEART, h.pos.x, h.pos.y, h.pos.z, 3, 0.3, 0.3, 0.3, 0.0);
-				remove = true;
-			}
-			if (!remove) {
+			Drop d = it.next();
+			if (now >= d.at()) {
+				it.remove();
+				FpsPaint.splat(level, new Vec3(d.pos().x, groundY - 0.3, d.pos().z), 2.4, FpsPaint.PURPLE);
+				level.sendParticles(new DustParticleOptions(0x8A3CD8, 2.0f), d.pos().x, groundY + 1, d.pos().z, 18, 0.6, 1.2, 0.6, 0.0);
+				level.playSound(null, d.pos().x, groundY, d.pos().z, SoundEvents.SLIME_BLOCK_BREAK, SoundSource.HOSTILE, 1.0f, 0.8f);
 				for (ServerPlayer p : targets) {
-					if (p.getBoundingBox().inflate(0.4).contains(h.pos)) {
-						hurt(p, FpsMath.HEART_DAMAGE, h.pos.subtract(h.vel.scale(3)));
-						level.sendParticles(ParticleTypes.HEART, h.pos.x, h.pos.y, h.pos.z, 5, 0.3, 0.3, 0.3, 0.0);
-						remove = true;
-						break;
-					}
+					double dx = p.getX() - d.pos().x;
+					double dz = p.getZ() - d.pos().z;
+					if (dx * dx + dz * dz < 2.6 * 2.6 && p.getY() < groundY + 2.5) hurt(p, ps(p).squid ? 3 : 6, d.pos());
+				}
+			} else if (now % 3 == 0) {
+				// 落ちる場所の予告の輪
+				for (int i = 0; i < 10; i++) {
+					double a = Math.PI * 2 * i / 10;
+					level.sendParticles(purple, d.pos().x + Math.cos(a) * 2.3, groundY + 0.15, d.pos().z + Math.sin(a) * 2.3, 1, 0, 0, 0, 0);
+				}
+				level.sendParticles(purple, d.pos().x, groundY + 6 - (d.at() - now) * 0.12, d.pos().z, 1, 0.1, 0.1, 0.1, 0);
+			}
+		}
+	}
+
+	// ----- しょうげきは -----
+
+	private static void startShock(ActorEntity b, long now) {
+		move = Move.SHOCK;
+		moveStart = now;
+		shockCenter = new Vec3(b.getX(), groundY, b.getZ());
+		SHOCK_HIT.clear();
+		b.say("ジャンプして避けて！", 40);
+		level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.WARDEN_AGITATED, SoundSource.HOSTILE, 2.0f, 0.8f);
+	}
+
+	private static void tickShock(ActorEntity b, List<ServerPlayer> targets, int phase, long now) {
+		long age = now - moveStart - 28; // 28 tick の予兆のあとに広がる
+		DustParticleOptions purple = new DustParticleOptions(0x8A3CD8, 1.8f);
+		if (age < 0) {
+			double y = b.getY() + (groundY + 2.0 - b.getY()) * 0.12;
+			b.setPos(b.getX(), y, b.getZ());
+			b.setDeltaMovement(Vec3.ZERO);
+			if (now % 2 == 0) {
+				double r = 2 + (age + 28) * 0.1;
+				for (int i = 0; i < 12; i++) {
+					double a = Math.PI * 2 * i / 12;
+					level.sendParticles(purple, shockCenter.x + Math.cos(a) * r, groundY + 0.3, shockCenter.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
 				}
 			}
-			if (remove) {
-				it.remove();
-				continue;
+			return;
+		}
+		if (age == 0) level.playSound(null, shockCenter.x, groundY, shockCenter.z, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 3.0f, 0.6f);
+		double r = 3 + 0.9 * age;
+		for (int i = 0; i < 36; i++) {
+			double a = Math.PI * 2 * i / 36;
+			level.sendParticles(purple, shockCenter.x + Math.cos(a) * r, groundY + 0.4, shockCenter.z + Math.sin(a) * r, 1, 0, 0.1, 0, 0);
+		}
+		if (age % 2 == 0) {
+			for (int i = 0; i < 8; i++) {
+				double a = Math.PI * 2 * i / 8 + age * 0.3;
+				FpsPaint.splat(level, new Vec3(shockCenter.x + Math.cos(a) * r, groundY - 0.3, shockCenter.z + Math.sin(a) * r), 1.6, FpsPaint.PURPLE);
 			}
-			level.sendParticles(pink, h.pos.x, h.pos.y, h.pos.z, 3, 0.18, 0.18, 0.18, 0.0);
-			if (now % 2 == 0) level.sendParticles(ParticleTypes.HEART, h.pos.x, h.pos.y, h.pos.z, 1, 0.1, 0.1, 0.1, 0.0);
+		}
+		for (ServerPlayer p : targets) {
+			if (SHOCK_HIT.contains(p.getUUID())) continue;
+			double d = Math.hypot(p.getX() - shockCenter.x, p.getZ() - shockCenter.z);
+			if (Math.abs(d - r) < 1.4 && p.getY() < groundY + 0.9) {
+				SHOCK_HIT.add(p.getUUID());
+				hurt(p, FpsMath.SHOCK_DAMAGE, shockCenter);
+			}
+		}
+		if (age >= 45) {
+			move = Move.RECOVER;
+			moveStart = now;
+			recoverFromY = b.getY();
 		}
 	}
 
@@ -695,7 +956,7 @@ public final class FpsGame {
 		if (d.lengthSqr() < 1e-4) d = new Vec3(1, 0, 0);
 		dashDir = d.normalize();
 		dashStart = new Vec3(b.getX(), 0, b.getZ());
-		dashLen = Math.min(46.0, FpsMath.maxTravel(dashStart.x, dashStart.z, dashDir.x, dashDir.z, center.x, center.z, ARENA_HALF));
+		dashLen = Math.min(60.0, FpsMath.maxTravel(dashStart.x, dashStart.z, dashDir.x, dashDir.z, center.x, center.z, ARENA_HALF));
 		dashLen = Math.max(dashLen, 14.0);
 		DASH_HIT.clear();
 		move = Move.TELE;
@@ -714,7 +975,7 @@ public final class FpsGame {
 		b.setDeltaMovement(Vec3.ZERO);
 		face(b, dashDir.x, dashDir.z);
 		if (age % 2 == 0) {
-			DustParticleOptions red = new DustParticleOptions(0xFF2040, 1.4f);
+			DustParticleOptions red = new DustParticleOptions(0xB040FF, 1.4f);
 			for (double t = 2.0; t < dashLen + 4; t += 2.0) {
 				Vec3 q = dashStart.add(dashDir.scale(t));
 				level.sendParticles(red, q.x, groundY + 0.2, q.z, 1, 0.25, 0.0, 0.25, 0.0);
@@ -734,7 +995,8 @@ public final class FpsGame {
 		Vec3 pos = dashStart.add(dashDir.scale(t));
 		b.setPos(pos.x, groundY + 0.25, pos.z);
 		b.setDeltaMovement(Vec3.ZERO);
-		level.sendParticles(ParticleTypes.POOF, pos.x, groundY + 0.5, pos.z, 6, 1.5, 0.3, 1.5, 0.05);
+		level.sendParticles(new DustParticleOptions(0x8A3CD8, 2.0f), pos.x, groundY + 0.5, pos.z, 8, 1.5, 0.3, 1.5, 0.0);
+		if (age % 2 == 0) FpsPaint.splat(level, new Vec3(pos.x, groundY - 0.3, pos.z), 2.8, FpsPaint.PURPLE);
 		for (ServerPlayer p : targets) {
 			if (DASH_HIT.contains(p.getUUID())) continue;
 			double dx = p.getX() - pos.x;
@@ -742,7 +1004,6 @@ public final class FpsGame {
 			if (dx * dx + dz * dz < 2.6 * 2.6 && p.getY() < b.getY() + FpsMath.BOSS_HEIGHT && p.getY() > b.getY() - 2) {
 				DASH_HIT.add(p.getUUID());
 				hurt(p, FpsMath.DASH_DAMAGE, pos);
-				// 横へ弾き飛ばす
 				Vec3 side = new Vec3(-dashDir.z, 0, dashDir.x);
 				if (dx * side.x + dz * side.z < 0) side = side.scale(-1);
 				p.setDeltaMovement(side.x * 0.9, 0.45, side.z * 0.9);
@@ -764,11 +1025,11 @@ public final class FpsGame {
 		b.setDeltaMovement(Vec3.ZERO);
 		if (age >= DASH_RECOVER_TICKS) {
 			move = Move.HOVER;
-			nextAttack = now + FpsMath.attackInterval(phase);
+			if (nextAttack < now) nextAttack = now + FpsMath.attackInterval(phase);
 		}
 	}
 
-	// ----- 分身 -----
+	// ----- 分身（床を塗り返す） -----
 
 	private static int aliveClones() {
 		CLONES.removeIf(c -> c.isRemoved());
@@ -788,7 +1049,7 @@ public final class FpsGame {
 			CLONE_BORN.put(c.getUUID(), now);
 			level.sendParticles(ParticleTypes.HEART, pos.x, pos.y + 1, pos.z, 6, 0.4, 0.6, 0.4, 0.0);
 		}
-		b.say("ちっちゃい私が…ぎゅーっ！", 50);
+		b.say("ちっちゃい私が、床を塗り返すわよ！", 50);
 		level.playSound(null, b.getX(), b.getY() + 3, b.getZ(), SoundEvents.EVOKER_PREPARE_SUMMON, SoundSource.HOSTILE, 2.0f, 1.4f);
 	}
 
@@ -801,10 +1062,13 @@ public final class FpsGame {
 				continue;
 			}
 			long born = CLONE_BORN.getOrDefault(c.getUUID(), now);
-			if (now - born > 300) {
+			if (now - born > 400) {
 				killClone(c);
 				it.remove();
 				continue;
+			}
+			if ((now + c.getId()) % 12 == 0) {
+				FpsPaint.splat(level, new Vec3(c.getX(), groundY - 0.3, c.getZ()), 1.9, FpsPaint.PURPLE);
 			}
 			ServerPlayer t = nearest(targets, c.position());
 			if (t == null) continue;
@@ -824,7 +1088,8 @@ public final class FpsGame {
 	private static void startDying(MinecraftServer s, ActorEntity b, long now) {
 		step = Step.DYING;
 		stepStart = now;
-		HEARTS.clear();
+		INKS.clear();
+		DROPS.clear();
 		for (ActorEntity c : new ArrayList<>(CLONES)) {
 			if (!c.isRemoved()) killClone(c);
 		}
@@ -837,8 +1102,10 @@ public final class FpsGame {
 		for (ServerPlayer p : Director.party(s)) {
 			PS ps = ps(p);
 			ps.downUntil = 0;
-			ps.reloadEnd = 0;
+			ps.squid = false;
 			p.removeEffect(MobEffects.SLOWNESS);
+			p.removeEffect(MobEffects.INVISIBILITY);
+			p.removeEffect(MobEffects.SPEED);
 			sendHud(p, ps, now);
 		}
 	}

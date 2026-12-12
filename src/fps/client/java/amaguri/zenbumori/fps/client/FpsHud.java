@@ -1,29 +1,39 @@
 package amaguri.zenbumori.fps.client;
 
 import amaguri.zenbumori.client.ClientState;
-import amaguri.zenbumori.client.Draw;
 import amaguri.zenbumori.client.Sfx;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 
-/** シューターの HUD：十字・HP・弾数・ボスの体力・被弾方向・ヒットマーカー・撃破数。サーバーの "fps.hud" で値を受ける。 */
+/**
+ * インクシューターの HUD：左上にインクタンク、右上に塗りの割合、上にボスの体力、左下に HP、右下にスペシャル。
+ * 太い文字・インクの飛び散った飾り・半透明の枠。サーバーの "fps.hud" で値を受ける。
+ */
 public final class FpsHud {
 	private FpsHud() {}
 
+	private static final int PINK = 0xFF5CA8;
+	private static final int PURPLE = 0x8A3CD8;
+
 	private static int hp = 100;
-	private static int ammo = 12;
-	private static int reload = -1;
+	private static int tank = 100;
+	private static int down = 0;
 	private static int bossHp = 0;
 	private static int bossMax = 0;
 	private static int phase = 1;
 	private static int kills = 0;
-	private static int down = 0;
+	private static int special = 0;
+	private static int pinkPm = 0;
+	private static int purplePm = 0;
+	private static boolean squid = false;
 	private static float dispHp = 100f;
 	private static float dispBoss = 1f;
 
@@ -31,40 +41,41 @@ public final class FpsHud {
 	private static long hitMs = -99999;
 	private static int hitKind = 1;
 	private static long hurtMs = -99999;
-	private static long downSeenMs = -99999;
+	private static long bombMs = -99999;
 
 	private record Hurt(float srcYaw, long ms) {}
 
 	private static final List<Hurt> HURTS = new ArrayList<>();
 
-	private static final int MAG = 12;
-
 	// ---------- サーバーからの入力 ----------
 
 	static void onHud(String a) {
 		String[] p = a.split(",");
-		if (p.length < 9) return;
+		if (p.length < 12) return;
 		try {
 			int nhp = Integer.parseInt(p[0]);
-			ammo = Integer.parseInt(p[1]);
-			reload = Integer.parseInt(p[2]);
+			tank = Integer.parseInt(p[1]);
+			down = Integer.parseInt(p[2]);
 			bossHp = Integer.parseInt(p[3]);
 			bossMax = Integer.parseInt(p[4]);
 			phase = Integer.parseInt(p[5]);
 			kills = Integer.parseInt(p[6]);
-			int ndown = Integer.parseInt(p[7]);
+			special = Integer.parseInt(p[7]);
+			pinkPm = Integer.parseInt(p[8]);
+			purplePm = Integer.parseInt(p[9]);
+			squid = "1".equals(p[11]);
 			if (nhp > hp) dispHp = nhp;
 			hp = nhp;
-			down = ndown;
-			if (ndown > 0) downSeenMs = System.currentTimeMillis();
 		} catch (NumberFormatException ignored) {
 		}
 	}
 
 	static void onShot() {
 		shotMs = System.currentTimeMillis();
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null) mc.player.setXRot(Math.max(-90f, mc.player.getXRot() - 0.9f));
+	}
+
+	static void onBomb() {
+		bombMs = System.currentTimeMillis();
 	}
 
 	static void onHit(String a) {
@@ -75,7 +86,7 @@ public final class FpsHud {
 		} else if (hitKind == 2) {
 			Sfx.play(SoundEvents.ARROW_HIT_PLAYER, 1.6f);
 		} else {
-			Sfx.play(SoundEvents.ARROW_HIT_PLAYER, 1.1f, 0.6f);
+			Sfx.play(SoundEvents.ARROW_HIT_PLAYER, 1.1f, 0.5f);
 		}
 	}
 
@@ -96,33 +107,74 @@ public final class FpsHud {
 
 	static void reset() {
 		hp = 100;
-		ammo = MAG;
-		reload = -1;
+		tank = 100;
+		down = 0;
 		bossHp = 0;
 		bossMax = 0;
 		phase = 1;
 		kills = 0;
-		down = 0;
+		special = 0;
+		pinkPm = 0;
+		purplePm = 0;
+		squid = false;
 		dispHp = 100f;
 		dispBoss = 1f;
 		HURTS.clear();
-		shotMs = hitMs = hurtMs = downSeenMs = -99999;
+		shotMs = hitMs = hurtMs = bombMs = -99999;
 	}
 
 	static void tick(Minecraft mc) {
-		// 表示用の HP は減るときだけゆっくり追いかける
 		if (dispHp > hp) dispHp = Math.max(hp, dispHp - 1.2f);
 		float target = bossMax <= 0 ? 1f : (float) bossHp / bossMax;
-		if (dispBoss > target) dispBoss = Math.max(target, dispBoss - 0.006f);
+		if (dispBoss > target) dispBoss = Math.max(target, dispBoss - 0.004f);
 		else dispBoss = target;
 	}
 
-	// ---------- 描画 ----------
+	// ---------- 描画の道具 ----------
 
 	private static int argb(double alpha, int rgb) {
 		int a = (int) Mth.clamp(alpha * 255, 0, 255);
 		return (a << 24) | (rgb & 0xFFFFFF);
 	}
+
+	private static Component bold(String s) {
+		return Component.literal(s).withStyle(ChatFormatting.BOLD);
+	}
+
+	/** 太い文字（左上が x,y）。 */
+	private static void txt(GuiGraphicsExtractor g, Font font, String s, float x, float y, float scale, int argb) {
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(x, y);
+		pose.scale(scale, scale);
+		g.text(font, bold(s), 0, 0, argb, true);
+		pose.popMatrix();
+	}
+
+	private static float tw(Font font, String s, float scale) {
+		return font.width(bold(s)) * scale;
+	}
+
+	/** 塗りつぶしの円。 */
+	private static void blob(GuiGraphicsExtractor g, int cx, int cy, int r, int argb) {
+		for (int dy = -r; dy <= r; dy++) {
+			int half = (int) Math.round(Math.sqrt(Math.max(0, (double) r * r - (double) dy * dy)));
+			g.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, argb);
+		}
+	}
+
+	/** インクの飛び散った形（真ん中の大きな玉とまわりの小さな玉としずく）。 */
+	private static void splat(GuiGraphicsExtractor g, int cx, int cy, int size, int argb, int seed) {
+		blob(g, cx, cy, size, argb);
+		for (int i = 0; i < 6; i++) {
+			double a = (seed * 1.7 + i * 1.13) % (Math.PI * 2);
+			double d = size * (1.15 + 0.35 * ((seed + i * 3) % 4) / 3.0);
+			int r = Math.max(1, (int) (size * (0.18 + 0.12 * ((i + seed) % 3))));
+			blob(g, cx + (int) Math.round(Math.cos(a) * d), cy + (int) Math.round(Math.sin(a) * d), r, argb);
+		}
+	}
+
+	// ---------- 描画 ----------
 
 	static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
 		if (!FpsClientInit.active() || FpsFx.jigenActive()) return;
@@ -136,22 +188,30 @@ public final class FpsHud {
 		drawVignette(g, w, h, now);
 		drawHurtArcs(g, mc, w, h, now);
 		drawBossBar(g, font, w);
-		drawCrosshair(g, w, h, now);
+		drawTank(g, font, w, h, now);
+		drawPaintGauge(g, font, w, h);
+		drawCrosshair(g, font, w, h, now);
 		drawHp(g, font, w, h, now);
-		drawAmmo(g, font, w, h, now);
-		drawKills(g, font, w);
-		if (down > 0) drawDown(g, font, w, h, now);
+		drawSpecial(g, font, w, h, now);
+		if (down > 0) drawDown(g, font, w, h);
+		double bomb = (now - bombMs) / 600.0;
+		if (bomb >= 0 && bomb < 1) g.fill(0, 0, w, h, argb((1 - bomb) * 0.6, 0xFFB0D8));
 	}
 
 	private static void drawVignette(GuiGraphicsExtractor g, int w, int h, long now) {
 		double age = (now - hurtMs) / 450.0;
 		double a = 0;
+		int col = 0xFF1020;
 		if (age >= 0 && age < 1) a = (1 - age) * 0.55;
 		if (hp <= 30 && down <= 0) a = Math.max(a, 0.18 + 0.12 * Math.sin(now / 160.0));
+		if (squid) {
+			a = Math.max(a, 0.28);
+			col = PINK;
+		}
 		if (a <= 0.01) return;
 		int band = h / 3;
-		g.fillGradient(0, 0, w, band, argb(a, 0xFF1020), 0x00FF1020);
-		g.fillGradient(0, h - band, w, h, 0x00FF1020, argb(a, 0xFF1020));
+		g.fillGradient(0, 0, w, band, argb(a, col), argb(0, col));
+		g.fillGradient(0, h - band, w, h, argb(0, col), argb(a, col));
 	}
 
 	private static void drawHurtArcs(GuiGraphicsExtractor g, Minecraft mc, int w, int h, long now) {
@@ -169,42 +229,39 @@ public final class FpsHud {
 				double fall = 1 - Math.abs(i) / 11.0;
 				int px = cx + (int) Math.round(Math.sin(ang) * radius);
 				int py = cy - (int) Math.round(Math.cos(ang) * radius);
-				g.fill(px - 3, py - 3, px + 3, py + 3, argb(alpha * fall, 0xFF2A2A));
-				int qx = cx + (int) Math.round(Math.sin(ang) * (radius + 7));
-				int qy = cy - (int) Math.round(Math.cos(ang) * (radius + 7));
-				g.fill(qx - 1, qy - 1, qx + 2, qy + 2, argb(alpha * fall * 0.7, 0xFFB0B0));
+				blob(g, px, py, 2, argb(alpha * fall, PURPLE));
 			}
 		}
 	}
 
-	private static void drawCrosshair(GuiGraphicsExtractor g, int w, int h, long now) {
+	private static void drawCrosshair(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
 		int cx = w / 2;
 		int cy = h / 2;
-		double kick = Math.max(0, 1 - (now - shotMs) / 200.0);
-		int gap = 4 + (int) Math.round(kick * 9);
-		int len = 6;
-		int col = (reload >= 0 || down > 0) ? 0xB0A0A0A0 : 0xFFFFFFFF;
-		int shadow = 0x90000000;
-		// 上下左右の 4 本
-		g.fill(cx - 2, cy - gap - len - 1, cx + 2, cy - gap + 1, shadow);
-		g.fill(cx - 2, cy + gap - 1, cx + 2, cy + gap + len + 1, shadow);
-		g.fill(cx - gap - len - 1, cy - 2, cx - gap + 1, cy + 2, shadow);
-		g.fill(cx + gap - 1, cy - 2, cx + gap + len + 1, cy + 2, shadow);
-		g.fill(cx - 1, cy - gap - len, cx + 1, cy - gap, col);
-		g.fill(cx - 1, cy + gap, cx + 1, cy + gap + len, col);
-		g.fill(cx - gap - len, cy - 1, cx - gap, cy + 1, col);
-		g.fill(cx + gap, cy - 1, cx + gap + len, cy + 1, col);
-		// 中心のドット
-		g.fill(cx - 1, cy - 1, cx + 1, cy + 1, 0xFFFF4FA0);
-
-		// ヒットマーカー（×）
+		double kick = Math.max(0, 1 - (now - shotMs) / 160.0);
+		int r = 7 + (int) Math.round(kick * 4);
+		boolean empty = tank < 2 && !squid;
+		int col = (down > 0) ? 0xB0A0A0A0 : empty ? 0xFFFF4A5A : (squid ? PINK | 0xFF000000 : 0xFFFFFFFF);
+		for (int i = 0; i < 16; i++) {
+			if (i % 4 == 0) continue; // 4 か所をあけて「リング」に見せる
+			double a = Math.PI * 2 * i / 16;
+			int x = cx + (int) Math.round(Math.cos(a) * r);
+			int y = cy + (int) Math.round(Math.sin(a) * r);
+			g.fill(x - 1, y - 1, x + 2, y + 2, 0x80000000);
+			g.fill(x, y, x + 1, y + 1, col);
+		}
+		g.fill(cx - 1, cy - 1, cx + 1, cy + 1, argb(1, PINK));
+		if (empty) {
+			String s = "インクなし！ しゃがんで回復";
+			txt(g, font, s, cx - tw(font, s, 0.9f) / 2f, cy + 16, 0.9f, 0xFFFF6070);
+		}
+		// ヒットマーカー
 		double hage = (now - hitMs) / 280.0;
 		if (hage >= 0 && hage < 1) {
 			int c = hitKind == 3 ? 0xFF3B3B : hitKind == 2 ? 0xFFD83A : 0xFFFFFF;
 			double a = 1 - hage * hage;
 			int size = hitKind == 3 ? 3 : 2;
-			int spread = 5 + (int) Math.round(hage * 4);
-			for (int i = 0; i < 4; i++) {
+			int spread = 8 + (int) Math.round(hage * 4);
+			for (int i = 0; i < 3; i++) {
 				int o = spread + i * 2;
 				for (int sx = -1; sx <= 1; sx += 2) {
 					for (int sy = -1; sy <= 1; sy += 2) {
@@ -216,14 +273,53 @@ public final class FpsHud {
 				}
 			}
 		}
+	}
 
-		// リロードの進み
-		if (reload >= 0 && down <= 0) {
-			int bw = 44;
-			int by = cy + 24;
-			g.fill(cx - bw / 2 - 1, by - 1, cx + bw / 2 + 1, by + 5, 0xC0000000);
-			g.fill(cx - bw / 2, by, cx - bw / 2 + bw * Mth.clamp(reload, 0, 100) / 100, by + 4, 0xFFFFD83A);
-		}
+	private static void drawTank(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
+		int x = 10;
+		int y = 10;
+		int tw = Math.max(24, (int) (w * 0.055));
+		int th = Math.max(40, (int) (h * 0.17));
+		splat(g, x + tw / 2 + 4, y + th / 2, tw / 2 + 4, argb(0.30, PINK), 3);
+		// タンク（外枠 → 中身）
+		g.fill(x - 1, y + 3, x + tw + 1, y + th + 1, 0xCC10101C);
+		g.fill(x + tw / 4, y - 1, x + tw * 3 / 4, y + 4, 0xCC10101C);
+		g.fill(x, y + 4, x + tw, y + th, 0x88202030);
+		float ratio = Mth.clamp(tank / 100f, 0f, 1f);
+		int fillH = (int) ((th - 4) * ratio);
+		int fy = y + th - fillH;
+		int col = ratio < 0.2f ? 0xFFFF4A5A : PINK | 0xFF000000;
+		g.fill(x, fy, x + tw, y + th, col);
+		g.fill(x, fy, x + tw, fy + 2, 0x66FFFFFF);
+		if (fillH > 6) blob(g, x + tw / 3, fy + (y + th - fy) / 2, 2, 0x55FFFFFF);
+		String n = tank + "%";
+		txt(g, font, n, x + tw + 6, y + th / 2f - 8, 1.5f, 0xFFFFFFFF);
+		txt(g, font, "インク", x + tw + 6, y + th / 2f + 6, 0.8f, 0xFFD0D6E8);
+		if (squid) txt(g, font, "もぐり中！", x + tw + 6, y + th / 2f + 16, 0.8f, argb(1, PINK));
+	}
+
+	private static void drawPaintGauge(GuiGraphicsExtractor g, Font font, int w, int h) {
+		int gw = (int) (w * 0.22);
+		int x = w - gw - 12;
+		int y = 12;
+		splat(g, x + gw - 6, y + 10, 12, argb(0.25, PURPLE), 5);
+		String t = "ぬった わりあい";
+		txt(g, font, t, x, y - 2, 0.85f, 0xFFE8EAF4);
+		int by = y + 10;
+		int bh = 9;
+		g.fill(x - 1, by - 1, x + gw + 1, by + bh + 1, 0xCC05060C);
+		g.fill(x, by, x + gw, by + bh, 0x88303448);
+		int pw = (int) (gw * Mth.clamp(pinkPm / 1000f, 0f, 1f));
+		int uw = (int) (gw * Mth.clamp(purplePm / 1000f, 0f, 1f));
+		g.fill(x, by, x + pw, by + bh, PINK | 0xFF000000);
+		g.fill(x + gw - uw, by, x + gw, by + bh, PURPLE | 0xFF000000);
+		g.fill(x, by, x + gw, by + 2, 0x33FFFFFF);
+		String ps = "ピンク " + Math.round(pinkPm / 10f) + "%";
+		String us = "むらさき " + Math.round(purplePm / 10f) + "%";
+		txt(g, font, ps, x, by + bh + 3, 0.9f, argb(1, PINK));
+		txt(g, font, us, x + gw - tw(font, us, 0.9f), by + bh + 3, 0.9f, argb(1, 0xB070FF));
+		String k = "ぶんしん撃破 " + kills;
+		txt(g, font, k, x + gw - tw(font, k, 0.8f), by + bh + 14, 0.8f, 0xFFC8CCDC);
 	}
 
 	private static int hpColor(float ratio) {
@@ -240,11 +336,11 @@ public final class FpsHud {
 		float ratio = Mth.clamp(hp / 100f, 0f, 1f);
 		int col = hpColor(ratio);
 		g.fill(x, y, x + pw, y + ph, 0x66000000);
-		g.fill(x, y, x + 2, y + ph, col);
+		splat(g, x + 2, y + ph - 2, 5, argb(0.5, col), 2);
 		boolean low = hp <= 30 && Math.sin(now / 120.0) > 0;
 		String num = String.valueOf(hp);
-		Draw.text(g, font, num, x + 6, y + 2, low ? 0xFFFF6070 : 0xFFFFFFFF, 2.0f);
-		Draw.text(g, font, "HP", x + 10 + font.width(num) * 2.0f, y + 10, 0xFFB0B8CC, 0.8f);
+		txt(g, font, num, x + 8, y + 2, 2.0f, low ? 0xFFFF6070 : 0xFFFFFFFF);
+		txt(g, font, "HP", x + 12 + tw(font, num, 2.0f), y + 10, 0.8f, 0xFFB0B8CC);
 		int bx = x + 6;
 		int bw = pw - 12;
 		int by = y + ph - 6;
@@ -253,71 +349,58 @@ public final class FpsHud {
 		g.fill(bx, by, bx + (int) (bw * ratio), by + 3, col);
 	}
 
-	private static void drawAmmo(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
+	private static void drawSpecial(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
 		int pw = (int) (w * 0.18);
 		int ph = (int) (h * 0.10);
 		int right = w - 8;
 		int x = right - pw;
 		int y = h - 8 - ph;
+		boolean full = special >= 100;
 		g.fill(x, y, right, y + ph, 0x66000000);
-		g.fill(right - 2, y, right, y + ph, 0xFFFF5CA8);
-		boolean reloading = reload >= 0;
-		boolean low = ammo <= 3 && !reloading;
-		if (reloading) {
-			String t = "リロード中";
-			Draw.text(g, font, t, right - 8 - font.width(t) * 1.2f, y + 5, 0xFFFFD83A, 1.2f);
+		splat(g, right - 2, y + ph - 2, 5, argb(0.5, PINK), 4);
+		String label = "ラブボム";
+		txt(g, font, label, x + 6, y + 2, 1.1f, full ? argb(1, 0xFFE04A) : 0xFFFFFFFF);
+		if (full) {
+			String k = "[" + FpsClientInit.specialKeyName() + "] ためた！";
+			boolean on = Math.sin(now / 120.0) > -0.3;
+			if (on) txt(g, font, k, right - 6 - tw(font, k, 1.0f), y + 3, 1.0f, argb(1, 0xFFE04A));
 		} else {
-			String slash = "/ ∞";
-			float sw2 = font.width(slash) * 0.9f;
-			String num = String.valueOf(ammo);
-			float nw = font.width(num) * 2.0f;
-			int col = low && Math.sin(now / 110.0) > 0 ? 0xFFFF6070 : 0xFFFFFFFF;
-			Draw.text(g, font, slash, right - 8 - sw2, y + 10, 0xFFB8BED0, 0.9f);
-			Draw.text(g, font, num, right - 12 - sw2 - nw, y + 2, col, 2.0f);
+			txt(g, font, special + "%", right - 6 - tw(font, special + "%", 1.2f), y + 2, 1.2f, 0xFFD0D6E8);
 		}
-		int total = pw - 14;
-		int px = x + 6;
-		int py = y + ph - 6;
-		float cell = total / (float) MAG;
-		for (int i = 0; i < MAG; i++) {
-			int x0 = px + (int) (i * cell);
-			int x1 = px + (int) ((i + 1) * cell) - 1;
-			boolean filled = reloading ? i < MAG * Mth.clamp(reload, 0, 100) / 100 : i < ammo;
-			int c = filled ? (reloading ? 0xFFFFD83A : (low ? 0xFFFF4A5A : 0xFFFF7AC0)) : 0x88262A3A;
-			g.fill(x0, py, x1, py + 3, c);
-		}
+		int bx = x + 6;
+		int bw = pw - 12;
+		int by = y + ph - 8;
+		g.fill(bx, by, bx + bw, by + 5, 0x99101420);
+		g.fill(bx, by, bx + (int) (bw * Mth.clamp(special / 100f, 0f, 1f)), by + 5, full ? 0xFFFFE04A : PINK | 0xFF000000);
+		g.fill(bx, by, bx + (int) (bw * Mth.clamp(special / 100f, 0f, 1f)), by + 2, 0x55FFFFFF);
 	}
 
 	private static void drawBossBar(GuiGraphicsExtractor g, Font font, int w) {
 		if (bossMax <= 0) return;
 		int bw = (int) (w * 0.5);
 		int x0 = (w - bw) / 2;
-		int y0 = 20;
-		int pc = phase >= 3 ? 0xFFFF2E4E : phase == 2 ? 0xFFFF8A3C : 0xFFFF5CA8;
-		Draw.text(g, font, ClientState.name(), x0, y0 - 11, 0xFFFFFFFF, 1.1f);
-		String ph = "フェーズ " + phase;
-		Draw.text(g, font, ph, x0 + bw - font.width(ph) * 0.9f, y0 - 10, pc, 0.9f);
-		int bh = 5;
+		int y0 = 22;
+		int pc = phase >= 3 ? 0xFFFF2E4E : phase == 2 ? 0xFFFF8A3C : 0xFFB070FF;
+		txt(g, font, ClientState.name(), x0, y0 - 12, 1.2f, 0xFFFFFFFF);
+		String ph = "だんかい " + phase + "/3";
+		txt(g, font, ph, x0 + bw - tw(font, ph, 0.9f), y0 - 10, 0.9f, pc);
+		int bh = 6;
 		g.fill(x0 - 1, y0 - 1, x0 + bw + 1, y0 + bh + 1, 0xAA05060C);
 		g.fill(x0, y0, x0 + bw, y0 + bh, 0xAA2A1830);
 		float ratio = Mth.clamp((float) bossHp / bossMax, 0f, 1f);
 		g.fill(x0, y0, x0 + (int) (bw * Mth.clamp(dispBoss, 0f, 1f)), y0 + bh, 0xFFFFD0E8);
 		g.fill(x0, y0, x0 + (int) (bw * ratio), y0 + bh, pc);
+		g.fill(x0, y0, x0 + (int) (bw * ratio), y0 + 2, 0x44FFFFFF);
 		g.fill(x0 + bw / 3, y0, x0 + bw / 3 + 1, y0 + bh, 0xFF05060C);
 		g.fill(x0 + bw * 2 / 3, y0, x0 + bw * 2 / 3 + 1, y0 + bh, 0xFF05060C);
 	}
 
-	private static void drawKills(GuiGraphicsExtractor g, Font font, int w) {
-		String s = "撃破 " + kills;
-		int tw = (int) (font.width(s) * 1.0f);
-		Draw.text(g, font, s, w - tw - 8, 8, 0xFFFFFFFF, 1.0f);
-	}
-
-	private static void drawDown(GuiGraphicsExtractor g, Font font, int w, int h, long now) {
+	private static void drawDown(GuiGraphicsExtractor g, Font font, int w, int h) {
 		g.fill(0, 0, w, h, 0xAA202030);
 		g.fillGradient(0, 0, w, h / 2, 0x66FF1020, 0x00FF1020);
-		Draw.centered(g, font, "ダウン", w / 2f, h / 2f - 50, 0xFFFF3B4A, 6f);
-		int sec = (down + 19) / 20;
-		Draw.centered(g, font, "復活まで " + sec, w / 2f, h / 2f + 14, 0xFFFFFFFF, 2.2f);
+		String d = "ダウン";
+		txt(g, font, d, w / 2f - tw(font, d, 5f) / 2f, h / 2f - 44, 5f, 0xFFFF3B4A);
+		String s = "ふっかつまで " + ((down + 19) / 20);
+		txt(g, font, s, w / 2f - tw(font, s, 2f) / 2f, h / 2f + 12, 2f, 0xFFFFFFFF);
 	}
 }

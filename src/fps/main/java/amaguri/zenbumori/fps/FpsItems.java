@@ -12,10 +12,10 @@ import net.minecraft.world.item.Item;
 /** FPS 章のアイテム。 */
 public final class FpsItems {
 	public static final ResourceKey<Item> BLASTER_KEY = ResourceKey.create(Registries.ITEM, Zenbumori.id("fps_love_blaster"));
-	/** ラブブラスター。 */
+	/** ラブシューター。 */
 	public static final Item BLASTER = Registry.register(BuiltInRegistries.ITEM, BLASTER_KEY,
 		new LoveBlasterItem(new Item.Properties().setId(BLASTER_KEY).stacksTo(1)
-			.component(DataComponents.ITEM_NAME, Component.literal("ラブブラスター"))));
+			.component(DataComponents.ITEM_NAME, Component.literal("ラブシューター"))));
 
 	private FpsItems() {}
 
